@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>BunnyXDetective // Annoying Orange Files — GlassHUD v3.1</title>
+  <script src="https://tailwindcss.com"></script>
+  <script src="https://cloudflare.com"></script>
+  <style>
+    :root {
+      --hud-cyan: #22d3ee;
+      --hud-green: #10b981;
+      --hud-amber: #f59e0b;
+      --hud-red: #ef4444;
+    }
+    body {
+      margin: 0;
+      overflow: hidden;
+      background: #030712;
+      color: #e2e8f0;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      user-select: none;
+    }
+    #three-canvas {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+    }
+    .glass-panel {
+      background: rgba(10, 15, 28, 0.68);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(34, 211, 238, 0.28);
+      box-shadow: 0 0 24px rgba(0, 0, 0, 0.65), inset 0 0 12px rgba(34, 211, 238, 0.08);
+    }
+    .glass-panel-green {
+      border-color: rgba(16, 185, 129, 0.55);
+      box-shadow: 0 0 30px rgba(16, 185, 129, 0.2), inset 0 0 16px rgba(16, 185, 129, 0.12);
+    }
+    .scanline {
+      background: linear-gradient(to bottom, rgba(255,255,255,0), rgba(255,255,255,0) 50%, rgba(34,211,238,0.03) 50%, rgba(34,211,238,0.03));
+      background-size: 100% 4px;
+      pointer-events: none;
+    }
+    input[type="range"] {
+      accent-color: #22d3ee;
+    }
+    .green-btn-pulse {
+      animation: pulseGreen 2.2s infinite;
+    }
+    @keyframes pulseGreen {
+      0%, 100% { box-shadow: 0 0 15px rgba(16, 185, 129, 0.5), 0 0 30px rgba(16, 185, 129, 0.2); }
+      50% { box-shadow: 0 0 28px rgba(16, 185, 129, 0.9), 0 0 55px rgba(16, 185, 129, 0.45); }
+    }
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-thumb { background: rgba(34, 211, 238, 0.35); border-radius: 4px; }
+  </style>
+</head>
+<body>
+  <!-- 3D Three.js World Canvas -->
+  <canvas id="three-canvas"></canvas>
+  <div class="fixed inset-0 scanline z-10"></div>
+
+  <!-- Setup & Standalone Download Modal (GlassHUD v3.1 Onboarding) -->
+  <div id="setup-modal" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/85 backdrop-blur-md p-4">
+    <div class="glass-panel rounded-2xl max-w-lg w-full p-6 space-y-5">
+      <div class="flex items-center justify-between border-b border-cyan-500/20 pb-3">
+        <div>
+          <span class="text-xs uppercase tracking-widest text-cyan-400">GlassHUD Desktop Overlay Suite // v3.1</span>
+          <h1 class="text-xl font-bold text-white mt-0.5">BunnyXDetective & The Annoying Orange Files</h1>
+        </div>
+        <span class="px-2.5 py-1 text-xs rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">PITCH READY</span>
+      </div>
+
+      <p class="text-xs text-slate-300 leading-relaxed">
+        Interactive 3D investigative overlay. Transition a corrupt, fear-paralyzed city into a self-healing utopia through whistleblower transparency, DIY OpSec hardware, and collective citizen action.
+      </p>
+
+      <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-4 space-y-2 text-xs">
+        <div class="font-semibold text-cyan-300">📱 iPhone & Desktop Standalone Setup Guide</div>
+        <ol class="list-decimal list-inside space-y-1 text-slate-300">
+          <li>Tap the <strong class="text-white">Share</strong> button at the bottom of Safari (or browser menu).</li>
+          <li>Scroll down and tap <strong class="text-white">"Add to Home Screen"</strong>.</li>
+          <li>Launch from your home screen for a standalone immersive HUD overlay!</li>
+        </ol>
+      </div>
+
+      <div class="flex flex-wrap gap-3 pt-1">
+        <button onclick="downloadStandaloneHTML()" class="flex-1 py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 border border-cyan-500/40 text-cyan-300 text-xs font-semibold transition cursor-pointer">
+          ⬇ Download index.html
+        </button>
+        <button onclick="launchHUD()" class="flex-1 py-2.5 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold tracking-wide transition cursor-pointer">
+          Got it, Launch HUD! ▶
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main HUD Interface -->
+  <div id="hud-ui" class="relative z-20 h-screen flex flex-col justify-between p-3 md:p-5 pointer-events-none">
+    
+    <!-- TOP BAR: System HUD Telemetry -->
+    <header class="flex flex-wrap items-center justify-between gap-3 pointer-events-auto">
+      <div class="glass-panel rounded-xl px-4 py-2.5 flex items-center gap-4">
+        <div>
+          <div class="text-[10px] uppercase tracking-widest text-cyan-400">System HUD // GlassHUD v3.1</div>
+          <div class="text-sm font-bold text-white flex items-center gap-2">
+            <span>🐰 BunnyXDetective</span>
+            <span class="text-slate-500">//</span>
+            <span class="text-amber-400">🍊 Annoying Orange Files</span>
+          </div>
+        </div>
+        <div class="hidden sm:flex items-center gap-3 border-l border-slate-700/80 pl-4 text-xs">
+          <div>
+            <div class="text-[10px] text-slate-400">SYSTEM CLOCK</div>
+            <div id="hud-clock" class="text-cyan-300 font-semibold">20:20:25</div>
+          </div>
+          <div>
+            <div class="text-[10px] text-slate-400">NEURAL CPU</div>
+            <div id="hud-cpu" class="text-emerald-400 font-semibold">15%</div>
+          </div>
+          <div>
+            <div class="text-[10px] text-slate-400">CITY STATE</div>
+            <div id="hud-state-badge" class="text-rose-400 font-bold">DYSTOPIA // FEAR</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Nexus Status & Quick Controls -->
+      <div class="glass-panel rounded-xl px-4 py-2.5 flex items-center gap-3 text-xs">
+        <span class="w-2 h-2 rounded-full bg-cyan-400 animate-ping"></span>
+        <span class="text-cyan-200 hidden md:inline">Nexus Active: Holoprojection stream locked & transparent.</span>
+        <button onclick="document.getElementById('setup-modal').classList.remove('hidden')" class="px-2.5 py-1 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/40 text-cyan-300 cursor-pointer">
+          Guide / Export
+        </button>
+      </div>
+    </header>
+
+    <!-- MIDDLE WORKSPACE: Left Case Files | Center Green Button | Right DIY OpSec & Holo Scratchpad -->
+    <main class="grid grid-cols-1 lg:grid-cols-12 gap-4 my-auto py-3 overflow-y-auto max-h-[68vh] pointer-events-auto">
+      
+      <!-- LEFT: The Annoying Orange Files (Whistleblower Vault) -->
+      <section class="lg:col-span-4 glass-panel rounded-2xl p-4 flex flex-col justify-between space-y-3">
+        <div>
+          <div class="flex items-center justify-between border-b border-cyan-500/20 pb-2 mb-3">
+            <span class="text-xs font-bold uppercase tracking-wider text-amber-400">📂 Annoying Orange Files</span>
+            <span id="files-decrypted-count" class="text-[11px] text-cyan-300">1 / 3 Decrypted</span>
+          </div>
+
+          <!-- File Selector Tabs -->
+          <div class="grid grid-cols-3 gap-1.5 mb-3 text-[11px]">
+            <button onclick="selectFile(0)" id="file-tab-0" class="py-1.5 px-2 rounded-lg bg-cyan-500/25 border border-cyan-400 text-white font-semibold cursor-pointer">FILE #01</button>
+            <button onclick="selectFile(1)" id="file-tab-1" class="py-1.5 px-2 rounded-lg bg-slate-900/70 border border-slate-700 text-slate-400 hover:text-white cursor-pointer">FILE #02</button>
+            <button onclick="selectFile(2)" id="file-tab-2" class="py-1.5 px-2 rounded-lg bg-slate-900/70 border border-slate-700 text-slate-400 hover:text-white cursor-pointer">FILE #03</button>
+          </div>
+
+          <!-- Active File Viewer -->
+          <div id="file-viewer" class="bg-slate-950/75 border border-slate-800 rounded-xl p-3.5 space-y-2 text-xs">
+            <div class="flex items-center justify-between">
+              <span id="file-code" class="text-amber-400 font-bold">LOG_01 // SILENCED_WITNESS</span>
+              <span id="file-tag" class="px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 text-[10px]">GENDER BIAS DISMISSAL</span>
+            </div>
+            <p id="file-summary" class="text-slate-300 leading-relaxed">
+              Whistleblower reported syndicated extortion inside City Hall. Institutional handlers labeled the testimony "hysterical & unstable" solely due to the witness's gender, leaving them isolated without police protection.
+            </p>
+            <div class="pt-2 border-t border-slate-800/80 flex items-center justify-between text-[11px]">
+              <span class="text-slate-400">Media Slot: <code class="text-cyan-300">evidence_01.mp4</code></span>
+              <button onclick="decryptCurrentFile()" id="decrypt-btn" class="px-2.5 py-1 rounded bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/50 text-amber-300 font-semibold cursor-pointer">
+                Broadcast Evidence
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Systemic Shift Readout -->
+        <div class="bg-slate-900/70 rounded-xl p-3 border border-slate-800 text-xs space-y-1.5">
+          <div class="flex justify-between">
+            <span class="text-slate-400">Public Solidarity Index</span>
+            <span id="solidarity-pct" class="text-emerald-400 font-bold">15%</span>
+          </div>
+          <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+Use code with caution.
+Status: Citizens are isolated behind screens. Organized crime exploits silence.
+worldpeacebtn // Save The World Now
+✅
+ACTIVATE
+SOLIDARITY
+Break the Bystander Freeze
+Press to turn silent smartphone witnesses into active neighborhood protectors—cleansing internal corruption.
+Bystanders Acting
+124
+
+
+Crime Root View
+Fear / Threat
+
+
+🛠️ DIY OpSec & Holo Scratchpad
+CUSTOM OS v1.4
+🎙️ Hardware Mic Clip
+Physical circuit disconnect against wiretaps
+
+
+SEVERED (SAFE)
+
+📷 Optical Lens Shutter
+Unclipped only for verified evidence capture
+
+
+ARMED (REC)
+
+
+Scene Cue: Protagonist unclips GameBoy-style battery shield—proving truth doesn't need a corrupt network once neighbors step in.
+
+3D City Mesh: Three.js Procedural
+Audio Stem: Noir_Synth.ogg
+
+🎞️ Live Timeline & Keyframe Editor
+Current Frame: 045 / 300
+
+
+● Visual Track
+● Audio Stream
+● Nexus Markers
+
+00:00
+
+00:10
+
+
+// --- 1. CASE FILES DATA (Annoying Orange Files) ---
+const caseFiles = [
+{
+code: "LOG_01 // SILENCED_WITNESS",
+tag: "GENDER BIAS DISMISSAL",
+summary: "Whistleblower reported syndicated extortion inside City Hall. Institutional handlers labeled the testimony 'hysterical & unstable' solely due to the witness's gender, leaving them isolated without police protection.",
+media: "evidence_01.mp4",
+boost: 25
+},
+{
+code: "LOG_02 // DEAD_ZONE_110",
+tag: "SMARTPHONE DEPENDENCY",
+summary: "In districts ruled by fear, citizens without smart devices are targeted because they cannot film or call 110. Replacing isolated panic with neighborhood watch eliminates the predator's advantage.",
+media: "street_cam_02.webm",
+boost: 30
+},
+{
+code: "LOG_03 // CRY_FOR_HELP",
+tag: "SYSTEMIC HEALING",
+summary: "Once corrupt officials are exposed by collective action, organized crime shrinks to a minimum—reframed not as an untouchable empire, but as a societal cry for help answered with rehabilitation.",
+media: "utopia_shift_03.mp4",
+boost: 30
+}
+];
+let currentFileIndex = 0;
+let decryptedSet = new Set([0]);
+let timelineFrame = 45; // 0 to 300 (45 = 15% initial frame from GlassHUD v3.1)
+let micSevered = true;
+let camArmed = true;
+// --- 2. THREE.JS 3D DYSTOPIA-TO-UTOPIA CITY & DIY HARDWARE ---
+const canvas = document.getElementById('three-canvas');
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0x050814, 0.032);
+const camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 1000);
+camera.position.set(0, 14, 28);
+camera.lookAt(0, 2, 0);
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+// Lighting
+const ambientLight = new THREE.AmbientLight(0x1e293b, 1.4);
+scene.add(ambientLight);
+const mainLight = new THREE.DirectionalLight(0xef4444, 2.2);
+mainLight.position.set(15, 25, 15);
+scene.add(mainLight);
+const rimLight = new THREE.PointLight(0x22d3ee, 2.5, 60);
+rimLight.position.set(-12, 10, 10);
+scene.add(rimLight);
+// Grid Floor
+const gridHelper = new THREE.GridHelper(80, 40, 0x22d3ee, 0x0f172a);
+scene.add(gridHelper);
+// Procedural City Buildings
+const cityGroup = new THREE.Group();
+const buildings = [];
+const boxGeo = new THREE.BoxGeometry(1, 1, 1);
+for (let x = -14; x <= 14; x += 2.8) {
+for (let z = -14; z <= 10; z += 2.8) {
+if (Math.abs(x) < 3 && Math.abs(z) < 3) continue; // Leave center plaza open
+const height = 2 + Math.random() * 9;
+const mat = new THREE.MeshStandardMaterial({
+color: 0x0f172a,
+emissive: 0x7f1d1d,
+emissiveIntensity: 0.35,
+roughness: 0.3,
+metalness: 0.8
+});
+const mesh = new THREE.Mesh(boxGeo, mat);
+mesh.scale.set(1.8, height, 1.8);
+mesh.position.set(x, height / 2, z);
+cityGroup.add(mesh);
+buildings.push(mesh);
+}
+}
+scene.add(cityGroup);
+// Central Nexus Core (Represents the WorldPeaceBtn / DIY Beacon)
+const coreGeo = new THREE.OctahedronGeometry(1.8, 1);
+const coreMat = new THREE.MeshStandardMaterial({
+color: 0x10b981,
+emissive: 0x10b981,
+emissiveIntensity: 0.7,
+wireframe: true
+});
+const nexusCore = new THREE.Mesh(coreGeo, coreMat);
+nexusCore.position.set(0, 4.2, 0);
+scene.add(nexusCore);
+// Floating Citizen Solidarity Particles
+const particleCount = 180;
+const pGeo = new THREE.BufferGeometry();
+const pPositions = new Float32Array(particleCount * 3);
+for (let i = 0; i < particleCount * 3; i += 3) {
+pPositions[i] = (Math.random() - 0.5) * 36;
+pPositions[i + 1] = Math.random() * 14 + 0.5;
+pPositions[i + 2] = (Math.random() - 0.5) * 36;
+}
+pGeo.setAttribute('position', new THREE.BufferAttribute(pPositions, 3));
+const pMat = new THREE.PointsMaterial({ color: 0x22d3ee, size: 0.22 });
+const particles = new THREE.Points(pGeo, pMat);
+scene.add(particles);
+// --- 3. INTERACTIVE HUD LOGIC ---
+function updateCityVisuals(frame) {
+const ratio = frame / 300; // 0 = Dystopia, 1 = Utopia
+const pct = Math.round(ratio * 100);
+// Update Frame & Progress UI
+document.getElementById('frame-counter').textContent = ${String(frame).padStart(3, '0')} / 300;
+document.getElementById('timeline-slider').value = frame;
+document.getElementById('solidarity-pct').textContent = ${pct}%;
+document.getElementById('solidarity-bar').style.width = ${pct}%;
+document.getElementById('stat-citizens').textContent = Math.round(124 + ratio * 14800).toLocaleString();
+const stateBadge = document.getElementById('hud-state-badge');
+const headline = document.getElementById('center-headline');
+const subtext = document.getElementById('center-subtext');
+const crimeMode = document.getElementById('stat-crime-mode');
+const reframeNote = document.getElementById('crime-reframe-note');
+const audioStem = document.getElementById('audio-stem-label');
+if (ratio < 0.35) {
+stateBadge.textContent = "DYSTOPIA // FEAR";
+stateBadge.className = "text-rose-400 font-bold";
+headline.textContent = "Break the Bystander Freeze";
+subtext.textContent = "Citizens watch in silence fearing gang reprisal. Press Activate Solidarity to spark collective courage.";
+crimeMode.textContent = "Fear / Threat";
+crimeMode.className = "text-rose-400 font-bold text-sm";
+reframeNote.textContent = "Status: Whistleblowers dismissed as 'crazy'; citizens rely solely on isolated devices.";
+audioStem.textContent = "Noir_Synth_Tension.ogg";
+audioStem.className = "text-rose-400";
+} else if (ratio < 0.75) {
+stateBadge.textContent = "AWAKENING // ACTION";
+stateBadge.className = "text-amber-300 font-bold";
+headline.textContent = "System Transparency Rising";
+subtext.textContent = "Neighbors step out together—corrupt officials lose leverage as evidence goes public.";
+crimeMode.textContent = "Exposing Roots";
+crimeMode.className = "text-amber-300 font-bold text-sm";
+reframeNote.textContent = "Status: Bystanders intervene together; threats of individual retaliation collapse.";
+audioStem.textContent = "Pulse_Awakening.ogg";
+audioStem.className = "text-amber-300";
+} else {
+stateBadge.textContent = "UTOPIA // HEALED";
+stateBadge.className = "text-emerald-400 font-bold";
+headline.textContent = "Self-Healing City Achieved";
+subtext.textContent = "Corruption purged. Organized crime minimized and answered as a human cry for help.";
+crimeMode.textContent = "Cry For Help";
+crimeMode.className = "text-emerald-400 font-bold text-sm";
+reframeNote.textContent = "Status: Solidarity replaces fear; society heals root causes instead of looking away.";
+audioStem.textContent = "Utopia_Solarpunk_Theme.ogg";
+audioStem.className = "text-emerald-400";
+}
+// Morph 3D Lighting & Building Colors from Crimson Dystopia to Emerald/Cyan Utopia
+const dystopiaColor = new THREE.Color(0x7f1d1d);
+const utopiaColor = new THREE.Color(0x059669);
+const blendedEmissive = dystopiaColor.clone().lerp(utopiaColor, ratio);
+const dystopiaLight = new THREE.Color(0xef4444);
+const utopiaLight = new THREE.Color(0x34d399);
+mainLight.color.copy(dystopiaLight).lerp(utopiaLight, ratio);
+scene.fog.color.setHex(ratio > 0.6 ? 0x041b18 : 0x050814);
+buildings.forEach((b, idx) => {
+b.material.emissive.copy(blendedEmissive);
+b.material.emissiveIntensity = 0.3 + ratio * 0.45 + Math.sin(idx + ratio * 5) * 0.08;
+});
+}
+function scrubTimeline(val) {
+timelineFrame = parseInt(val, 10);
+updateCityVisuals(timelineFrame);
+}
+function triggerSolidarityWave() {
+timelineFrame = Math.min(300, timelineFrame + 45);
+updateCityVisuals(timelineFrame);
+nexusCore.scale.set(1.45, 1.45, 1.45);
+}
+function selectFile(idx) {
+currentFileIndex = idx;
+const f = caseFiles[idx];
+document.getElementById('file-code').textContent = f.code;
+document.getElementById('file-tag').textContent = f.tag;
+document.getElementById('file-summary').textContent = f.summary;
+document.querySelector('#file-viewer code').textContent = f.media;
+[0, 1, 2].forEach(i => {
+const tab = document.getElementById(file-tab-${i});
+if (i === idx) {
+tab.className = "py-1.5 px-2 rounded-lg bg-cyan-500/25 border border-cyan-400 text-white font-semibold cursor-pointer";
+} else {
+tab.className = "py-1.5 px-2 rounded-lg bg-slate-900/70 border border-slate-700 text-slate-400 hover:text-white cursor-pointer";
+}
+});
+}
+function decryptCurrentFile() {
+decryptedSet.add(currentFileIndex);
+document.getElementById('files-decrypted-count').textContent = ${decryptedSet.size} / 3 Decrypted;
+timelineFrame = Math.min(300, timelineFrame + caseFiles[currentFileIndex].boost);
+updateCityVisuals(timelineFrame);
+}
+function toggleKillSwitch(type) {
+if (type === 'mic') {
+micSevered = !micSevered;
+const btn = document.getElementById('toggle-mic');
+btn.textContent = micSevered ? "SEVERED (SAFE)" : "LIVE (EXPOSED)";
+btn.className = micSevered
+? "px-3 py-1 rounded-lg bg-emerald-500/20 border border-emerald-400 text-emerald-300 font-bold text-[11px] cursor-pointer"
+: "px-3 py-1 rounded-lg bg-rose-500/20 border border-rose-400 text-rose-300 font-bold text-[11px] cursor-pointer";
+} else {
+camArmed = !camArmed;
+const btn = document.getElementById('toggle-cam');
+btn.textContent = camArmed ? "ARMED (REC)" : "UNCLIPPED";
+btn.className = camArmed
+? "px-3 py-1 rounded-lg bg-amber-500/20 border border-amber-400 text-amber-300 font-bold text-[11px] cursor-pointer"
+: "px-3 py-1 rounded-lg bg-slate-700/40 border border-slate-500 text-slate-300 font-bold text-[11px] cursor-pointer";
+}
+}
+function launchHUD() {
+document.getElementById('setup-modal').classList.add('hidden');
+}
+function downloadStandaloneHTML() {
+const htmlContent = "\n" + document.documentElement.outerHTML;
+const blob = new Blob([htmlContent], { type: "text/html" });
+const url = URL.createObjectURL(blob);
+const a = document.createElement("a");
+a.href = url;
+a.download = "index.html";
+a.click();
+URL.revokeObjectURL(url);
+}
+// Live System Clock
+setInterval(() => {
+const now = new Date();
+document.getElementById('hud-clock').textContent = now.toTimeString().split(' ')[0];
+document.getElementById('hud-cpu').textContent = ${12 + Math.floor(Math.random() * 6)}%;
+}, 1000);
+// Animation Loop
+function animate() {
+requestAnimationFrame(animate);
+cityGroup.rotation.y += 0.0015;
+nexusCore.rotation.y += 0.015;
+nexusCore.rotation.x += 0.008;
+nexusCore.scale.lerp(new THREE.Vector3(1, 1, 1), 0.08);
+particles.rotation.y -= 0.001;
+renderer.render(scene, camera);
+}
+window.addEventListener('resize', () => {
+camera.aspect = window.innerWidth / window.innerHeight;
+camera.updateProjectionMatrix();
+renderer.setSize(window.innerWidth, window.innerHeight);
+});
+updateCityVisuals(timelineFrame);
+animate();
+
+
+
+### How to Customize & Plug In Your Real Assets
+* **3D Models (`.glb`):** Inside the Three.js `<script>` block, load `GLTFLoader` from CDN and replace the procedural `nexusCore` octahedron with your custom 3D **BunnyXDetective** or **DIY Kill-Switch Phone** model.
+* **Videos & Evidence Cutscenes (`.mp4` / `.webm`):** In `selectFile()`, swap the `<code>` filename readout (`evidence_01.mp4`) with an HTML `<video autoplay loop muted playsinline>` tag pointing to your `./assets/` folder.
+* **Adaptive Audio Stems (`.ogg` / `.mp3`):** Attach two `<audio>` elements (`noirTrack` and `utopiaTrack`) inside `updateCityVisuals(frame)` and crossfade their `.volume` smoothly using `ratio` (`0.0` to `1.0`) as the user scrubs the **Live Timeline** or presses **Activate Solidarity**.
