@@ -473,9 +473,3 @@ renderer.setSize(window.innerWidth, window.innerHeight);
 updateCityVisuals(timelineFrame);
 animate();
 
-
-
-### How to Customize & Plug In Your Real Assets
-* **3D Models (`.glb`):** Inside the Three.js `<script>` block, load `GLTFLoader` from CDN and replace the procedural `nexusCore` octahedron with your custom 3D **BunnyXDetective** or **DIY Kill-Switch Phone** model.
-* **Videos & Evidence Cutscenes (`.mp4` / `.webm`):** In `selectFile()`, swap the `<code>` filename readout (`evidence_01.mp4`) with an HTML `<video autoplay loop muted playsinline>` tag pointing to your `./assets/` folder.
-* **Adaptive Audio Stems (`.ogg` / `.mp3`):** Attach two `<audio>` elements (`noirTrack` and `utopiaTrack`) inside `updateCityVisuals(frame)` and crossfade their `.volume` smoothly using `ratio` (`0.0` to `1.0`) as the user scrubs the **Live Timeline** or presses **Activate Solidarity**.
