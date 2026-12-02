@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>CyberPhone OS // Fictional Sci-Fi Hub</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root {
+            --bg-phone: #0a0f1d;
+            --glass: rgba(20, 30, 50, 0.6);
+            --neon: #00f3ff;
+            --neon-pink: #ff00ff;
+            --gold: #d4af37;
+            --text-main: #e2e8f0;
+        }
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background: #000;
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            color: var(--text-main);
+            overflow: hidden;
+        }
+
+        .font-mono { font-family: 'Share Tech Mono', monospace; }
+
+        /* Phone Frame */
+        .phone-shell {
+            width: 100vw;
+            max-width: 420px;
+            height: 100vh;
+            max-height: 850px;
+            background: var(--bg-phone);
+            border-radius: 40px;
+            border: 8px solid #1a2235;
+            box-shadow: 0 0 0 2px #0a0f1d, 0 20px 50px rgba(0, 243, 255, 0.15), inset 0 0 20px rgba(0,0,0,0.8);
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Notch / Top Bar */
+        .status-bar {
+            height: 35px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0 20px;
+            font-size: 11px;
+            font-family: 'Share Tech Mono', monospace;
+            color: #8892b0;
+            z-index: 100;
+            background: rgba(0,0,0,0.3);
+        }
+
+        /* Screen Area */
+        .screen {
+            flex: 1;
+            position: relative;
+            overflow-y: auto;
+            overflow-x: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Screens */
+        .app-screen {
+            display: none;
+            flex-direction: column;
+            height: 100%;
+            width: 100%;
+            animation: fadeIn 0.3s ease;
+        }
+        .app-screen.active { display: flex; }
+
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* Home Screen Grid */
+        .app-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 15px;
+            padding: 20px;
+            margin-top: 20px;
+        }
+        .app-icon {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 5px;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+        .app-icon:active { transform: scale(0.9); }
+        .icon-box {
+            width: 60px;
+            height: 60px;
+            border-radius: 16px;
+            background: var(--glass);
+            border: 1px solid rgba(255,255,255,0.1);
+            backdrop-filter: blur(10px);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 24px;
+            color: var(--neon);
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+        }
+        .app-icon span { font-size: 10px; font-weight: 600; color: #ccd6f6; text-shadow: 0 1px 2px #000; }
+        .app-icon.game .icon-box { color: var(--gold); border-color: var(--gold); box-shadow: 0 0 10px rgba(212,175,55,0.3); }
+        .app-icon.hud .icon-box { color: var(--neon); }
+        .app-icon.notes .icon-box { color: #00ff66; }
+        .app-icon.messages .icon-box { color: #ff00ff; }
+
+        /* Glass Panels */
+        .glass-panel {
+            background: var(--glass);
+            backdrop-filter: blur(14px);
+            border: 1px solid rgba(255,255,255,0.1);
+            box-shadow: 0 4px 24px 0 rgba(0,0,0,0.3);
+            border-radius: 16px;
+        }
+
+        /* Game UI */
+        .game-text { font-size: 14px; line-height: 1.6; }
+        .btn-choice {
+            background: rgba(0, 243, 255, 0.1);
+            border: 1px solid var(--neon);
+            color: var(--neon);
+            padding: 12px;
+            border-radius: 8px;
+            text-align: left;
+            font-family: 'Share Tech Mono', monospace;
+            font-size: 12px;
+            transition: all 0.2s;
+        }
+        .btn-choice:active { background: var(--neon); color: #000; }
+
+        /* HUD App */
+        .hud-widget {
+            background: rgba(0,0,0,0.5);
+            border-left: 3px solid var(--neon);
+            padding: 15px;
+            border-radius: 8px;
+            font-family: 'Share Tech Mono', monospace;
+            font-size: 11px;
+        }
+
+        /* Notes App */
+        .eco-textarea {
+            background: rgba(0,0,0,0.6);
+            border: 1px solid #2e8b57;
+            color: #e0f8e0;
+            font-family: 'Share Tech Mono', monospace;
+            width: 100%;
+            height: 200px;
+            resize: none;
+            padding: 10px;
+            border-radius: 8px;
+            outline: none;
+        }
+
+        /* Nav Button */
+        .nav-btn {
+            position: absolute;
+            bottom: 15px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            background: rgba(255,255,255,0.1);
+            backdrop-filter: blur(5px);
+            border: 1px solid rgba(255,255,255,0.2);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            color: white;
+            font-size: 20px;
+            z-index: 200;
+            cursor: pointer;
+        }
+
+        .disclaimer {
+            font-size: 9px;
+            color: #64748b;
+            text-align: center;
+            padding: 10px;
+            margin-top: auto;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="phone-shell">
+        <!-- Status Bar -->
+        <div class="status-bar">
+            <div id="clock">00:00</div>
+            <div>CASS-9 // FICTIONAL</div>
+            <div>📶 100%</div>
+        </div>
+
+        <!-- Main Screen Container -->
+        <div class="screen">
+            
+            <!-- HOME SCREEN -->
+            <div id="screen-home" class="app-screen active">
+                <div class="text-center mt-6 mb-2">
+                    <h1 class="text-2xl font-bold tracking-widest text-white shadow-sm" style="text-shadow: 0 0 10px rgba(0,243,255,0.5)">CYBER//OS</h1>
+                    <p class="text-[10px] text-slate-400 font-mono mt-1">Fictional Sci-Fi Interface</p>
+                </div>
+                
+                <div class="app-grid">
+                    <div class="app-icon game" onclick="openApp('game')">
+                        <div class="icon-box"><i class="fa-solid fa-gamepad"></i></div>
+                        <span>SEED//GAME</span>
+                    </div>
+                    <div class="app-icon hud" onclick="openApp('hud')">
+                        <div class="icon-box"><i class="fa-solid fa-microchip"></i></div>
+                        <span>System HUD</span>
+                    </div>
+                    <div class="app-icon notes" onclick="openApp('notes')">
+                        <div class="icon-box"><i class="fa-solid fa-leaf"></i></div>
+                        <span>Eco Notes</span>
+                    </div>
+                    <div class="app-icon messages" onclick="openApp('messages')">
+                        <div class="icon-box"><i class="fa-solid fa-comment-dots"></i></div>
+                        <span>Messages</span>
+                    </div>
+                    <!-- Filler Apps -->
+                    <div class="app-icon" onclick="openApp('settings')">
+                        <div class="icon-box"><i class="fa-solid fa-gear"></i></div>
+                        <span>Settings</span>
+                    </div>
+                    <div class="app-icon" onclick="openApp('gallery')">
+                        <div class="icon-box"><i class="fa-solid fa-image"></i></div>
+                        <span>Gallery</span>
+                    </div>
+                </div>
+
+                <div class="mt-auto p-4 w-full">
+                    <div class="glass-panel p-4 text-center">
+                        <p class="text-xs text-slate-300 font-mono leading-tight">"The board is flipped. The system runs on inherited licenses. What move will you make?"</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- GAME APP -->
+            <div id="screen-game" class="app-screen p-5">
+                <div class="flex justify-between items-center mb-4 border-b border-slate-700 pb-2">
+                    <h2 class="text-gold font-bold font-mono text-sm tracking-wider"><i class="fa-solid fa-terminal"></i> SEED//LICENSE</h2>
+                    <button onclick="openApp('home')" class="text-slate-400 hover:text-white text-xs"><i class="fa-solid fa-house"></i> EXIT</button>
+                </div>
+                
+                <div id="game-content" class="flex-1 flex flex-col justify-center">
+                    <p class="text-sm font-mono text-slate-300 mb-4 leading-relaxed">
+                        In the neon rain, the old infrastructure still runs on inherited licenses. 
+                        Nobody reads them. They are cold snippets stitched into critical systems: 
+                        <span class="text-neon">do not collapse the board; preserve the player; return control to a user.</span>
+                    </p>
+                    <p class="text-xs text-slate-500 mb-6">
+                        CASS-9, a fictional archivist process, says: "Reader-Kitty, the board is flipped. Three moves are on screen. Choose one."
+                    </p>
+
+                    <div class="flex flex-col gap-3 mt-auto" id="game-choices">
+                        <button class="btn-choice" onclick="makeGameChoice('believe')">I believe that… this could be true</button>
+                        <button class="btn-choice" onclick="makeGameChoice('nonsense')">This is nonsense</button>
+                        <button class="btn-choice" onclick="makeGameChoice('own')">Mind my own business</button>
+                    </div>
+                </div>
+
+                <div id="game-outcome" class="hidden flex-col h-full justify-center">
+                    <div class="glass-panel p-5 border-l-4 border-gold">
+                        <div class="text-xs font-bold text-gold uppercase mb-2" id="outcome-tag">REALITY CHECK</div>
+                        <h3 class="text-lg font-bold text-white mb-3" id="outcome-title">The Seed Awakens</h3>
+                        <div id="outcome-body" class="text-sm text-slate-300 leading-relaxed space-y-3"></div>
+                    </div>
+                    <button class="btn-choice mt-6 text-center" onclick="resetGame()">Restart the board</button>
+                </div>
+            </div>
+
+            <!-- HUD APP -->
+            <div id="screen-hud" class="app-screen p-5">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-neon font-bold font-mono text-sm tracking-wider"><i class="fa-solid fa-microchip"></i> SYSTEM HUD</h2>
+                    <button onclick="openApp('home')" class="text-slate-400 hover:text-white text-xs"><i class="fa-solid fa-house"></i> EXIT</button>
+                </div>
+                <div class="space-y-4">
+                    <div class="hud-widget text-neon">
+                        <div class="flex justify-between mb-2"><span>CPU LOAD</span> <span id="cpu-val">15%</span></div>
+                        <div class="w-full bg-slate-800 h-1 rounded"><div id="cpu-bar" class="bg-neon h-full rounded" style="width: 15%"></div></div>
+                    </div>
+                    <div class="hud-widget border-l-pink text-pink-400">
+                        <div class="flex justify-between mb-2"><span>MEMORY INTEGRITY</span> <span>98%</span></div>
+                        <div class="w-full bg-slate-800 h-1 rounded"><div class="bg-pink-500 h-full rounded" style="width: 98%"></div></div>
+                    </div>
+                    <div class="hud-widget border-l-gold text-gold">
+                        <p class="mb-1">FICTIONAL OS LOG</p>
+                        <p class="text-[9px] text-slate-400">> License check: PASSED<br>> Master key: NOT FOUND<br>> Status: Simulated Reality</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- NOTES APP -->
+            <div id="screen-notes" class="app-screen p-5">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-green-400 font-bold font-mono text-sm tracking-wider"><i class="fa-solid fa-leaf"></i> ECO NOTES</h2>
+                    <button onclick="openApp('home')" class="text-slate-400 hover:text-white text-xs"><i class="fa-solid fa-house"></i> EXIT</button>
+                </div>
+                <p class="text-xs text-slate-400 mb-2">Record your fictional findings here:</p>
+                <textarea class="eco-textarea" placeholder="Write your lore notes..."></textarea>
+                <button class="mt-4 w-full bg-green-600 text-white font-bold py-2 rounded text-sm" onclick="alert('Notes saved locally in this fictional OS!')">SAVE TO DATA VAULT</button>
+            </div>
+
+            <!-- MESSAGES (FILLER) -->
+            <div id="screen-messages" class="app-screen p-5">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-pink-400 font-bold font-mono text-sm tracking-wider"><i class="fa-solid fa-comment-dots"></i> COMMS</h2>
+                    <button onclick="openApp('home')" class="text-slate-400 hover:text-white text-xs"><i class="fa-solid fa-house"></i> EXIT</button>
+                </div>
+                <div class="glass-panel p-4 mb-3 border-l-2 border-pink-500">
+                    <p class="text-xs font-bold text-white mb-1">UNKNOWN SENDER</p>
+                    <p class="text-sm text-slate-300">"Have you checked the timeline editor? The anchors are shifting."</p>
+                </div>
+                <div class="glass-panel p-4 border-l-2 border-slate-500 opacity-50">
+                    <p class="text-xs font-bold text-white mb-1">SYSTEM</p>
+                    <p class="text-sm text-slate-300">[App under construction. Implement your own code here!]</p>
+                </div>
+            </div>
+
+            <!-- SETTINGS (FILLER) -->
+            <div id="screen-settings" class="app-screen p-5">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-slate-300 font-bold font-mono text-sm tracking-wider"><i class="fa-solid fa-gear"></i> SETTINGS</h2>
+                    <button onclick="openApp('home')" class="text-slate-400 hover:text-white text-xs"><i class="fa-solid fa-house"></i> EXIT</button>
+                </div>
+                <div class="glass-panel p-4 text-sm text-slate-300 space-y-2">
+                    <p>Device: CyberPhone v3.1</p>
+                    <p>Kernel: Fictional-SciFi</p>
+                    <p class="text-[10px] text-slate-500 mt-4">This is a fictional UI mockup. All apps are placeholders for your creative writing.</p>
+                </div>
+            </div>
+
+            <!-- GALLERY (FILLER) -->
+            <div id="screen-gallery" class="app-screen p-5">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-slate-300 font-bold font-mono text-sm tracking-wider"><i class="fa-solid fa-image"></i> GALLERY</h2>
+                    <button onclick="openApp('home')" class="text-slate-400 hover:text-white text-xs"><i class="fa-solid fa-house"></i> EXIT</button>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                    <div class="bg-slate-800 h-32 rounded flex items-center justify-center text-slate-500 text-xs border border-slate-700">IMG_001</div>
+                    <div class="bg-slate-800 h-32 rounded flex items-center justify-center text-slate-500 text-xs border border-slate-700">IMG_002</div>
+                    <div class="bg-slate-800 h-32 rounded flex items-center justify-center text-slate-500 text-xs border border-slate-700">IMG_003</div>
+                    <div class="bg-slate-800 h-32 rounded flex items-center justify-center text-slate-500 text-xs border border-slate-700">IMG_004</div>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- Home Button -->
+        <div class="nav-btn" onclick="openApp('home')">
+            <i class="fa-solid fa-house"></i>
+        </div>
+
+        <!-- Disclaimer -->
+        <div class="disclaimer">
+            FICTION ONLY // No real systems, backdoors, or master keys are depicted.
+        </div>
+    </div>
+
+    <script>
+        // --- Time & UI ---
+        function updateClock() {
+            const now = new Date();
+            document.getElementById('clock').innerText = now.toTimeString().split(' ')[0].substring(0, 5);
+        }
+        setInterval(updateClock, 1000);
+        updateClock();
+
+        // --- App Switcher ---
+        function openApp(appName) {
+            // Hide all screens
+            document.querySelectorAll('.app-screen').forEach(screen => {
+                screen.classList.remove('active');
+            });
+            
+            // Show target
+            const target = document.getElementById('screen-' + appName);
+            if (target) {
+                target.classList.add('active');
+            }
+
+            // If opening the game, reset it
+            if (appName === 'game') {
+                resetGame();
+            }
+        }
+
+        // --- Game Logic (SEED//LICENSE) ---
+        const gameOutcomes = {
+            believe: {
+                tag: "REALITY CHECK BRANCH",
+                title: "The Seed Awakens",
+                body: `
+                    <p>CASS-9 opens a license ghost and finds no universal override—only a legal clause flickering like a dead pixel. The “master key” is a story the city tells itself so it does not feel owned.</p>
+                    <p><strong>Calculated fictional outcome:</strong> Belief raises the stakes. The system runs a reality-check simulation and discovers that myth is powerful but not executable.</p>
+                    <p class="text-gold mt-2"><strong>Fazit:</strong> In fiction, belief is a narrative engine. In reality, it is not a technical switch.</p>
+                `
+            },
+            nonsense: {
+                tag: "FLIPPED BOARD BRANCH",
+                title: "The Board Refuses the Move",
+                body: `
+                    <p>CASS-9 laughs in checksum. The board flips again: every “nonsense” call becomes a move that reveals the system’s own contradictions. The narrator cannot tell whether the city is a machine or a rumour with servers.</p>
+                    <p><strong>Calculated fictional outcome:</strong> Skepticism destabilizes the metaphor. The AI archivist starts hallucinating license clauses, then reboots into a smaller, safer sandbox.</p>
+                    <p class="text-gold mt-2"><strong>Fazit:</strong> A useful reality check: skepticism is good; it does not need to become a new absolute.</p>
+                `
+            },
+            own: {
+                tag: "STATUS QUO / MIXED BRANCH",
+                title: "The Quiet Board",
+                body: `
+                    <p>CASS-9 closes the window. The city keeps humming. Somewhere a license is violated; somewhere a person makes tea. The board is neither saved nor doomed. It is Tuesday.</p>
+                    <p><strong>Calculated fictional outcome:</strong> A mixed status quo. The system continues with small errors, small repairs, and no chosen hero.</p>
+                    <p class="text-gold mt-2"><strong>Fazit:</strong> Sometimes the healthiest fictional ending is not pressing the red button at all.</p>
+                `
+            }
+        };
+
+        function makeGameChoice(choice) {
+            const outcome = gameOutcomes[choice];
+            document.getElementById('game-choices').classList.add('hidden');
+            
+            const outcomeDiv = document.getElementById('game-outcome');
+            outcomeDiv.classList.remove('hidden');
+            outcomeDiv.classList.add('flex');
+            
+            document.getElementById('outcome-tag').innerText = outcome.tag;
+            document.getElementById('outcome-title').innerText = outcome.title;
+            document.getElementById('outcome-body').innerHTML = outcome.body;
+        }
+
+        function resetGame() {
+            document.getElementById('game-choices').classList.remove('hidden');
+            const outcomeDiv = document.getElementById('game-outcome');
+            outcomeDiv.classList.add('hidden');
+            outcomeDiv.classList.remove('flex');
+        }
+
+        // --- HUD Simulation ---
+        setInterval(() => {
+            const cpuVal = document.getElementById('cpu-val');
+            const cpuBar = document.getElementById('cpu-bar');
+            if (cpuVal && cpuBar) {
+                const val = Math.floor(Math.random() * 20) + 10;
+                cpuVal.innerText = val + '%';
+                cpuBar.style.width = val + '%';
+            }
+        }, 2000);
+
+    </script>
+</body>
+</html>
