@@ -1,0 +1,860 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>⚡ BURNINGXBUNNY 5.0.5 // CATeye & JRPG HUD</title>
+  <style>
+    /* ----- RESET & CORE GLASS HUD VARIABLES ----- */
+    * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
+    :root {
+      --bg-main: #090716;
+      --glass-bg: rgba(18, 14, 42, 0.84);
+      --glass-border: rgba(164, 102, 255, 0.48);
+      --accent-primary: #b84dff;
+      --accent-secondary: #00f0ff;
+      --accent-pink: #ff4fd8;
+      --accent-warn: #ff7b00;
+      --text-main: #eef0ff;
+      --text-muted: #9c96ce;
+      --glow: 0 0 18px rgba(184, 77, 255, 0.35);
+    }
+
+    body.mode-dystopia {
+      --bg-main: #140408;
+      --glass-bg: rgba(34, 8, 14, 0.9);
+      --glass-border: rgba(255, 42, 85, 0.58);
+      --accent-primary: #ff2a55;
+      --accent-secondary: #ff7b00;
+      --accent-pink: #ff2a55;
+      --text-main: #ffe6eb;
+      --text-muted: #c98290;
+      --glow: 0 0 22px rgba(255, 42, 85, 0.45);
+    }
+
+    /* Screen-wide FX modes */
+    body.fx-neon { filter: saturate(1.45) contrast(1.12); }
+    body.fx-crt::after {
+      content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 99999;
+      background: repeating-linear-gradient(0deg, rgba(0,0,0,0.16) 0px, rgba(0,0,0,0.16) 1px, transparent 1px, transparent 3px);
+    }
+
+    body {
+      background: radial-gradient(circle at 20% 15%, #231254 0%, var(--bg-main) 68%);
+      color: var(--text-main);
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, monospace;
+      height: 100vh;
+      overflow: hidden;
+      touch-action: pan-y;
+      transition: background 0.35s ease, color 0.35s ease;
+    }
+
+    /* ----- HOLO / GLITCH / PIXEL AVATAR ANIMATIONS ----- */
+    @keyframes holoFlicker {
+      0%, 100% { opacity: 0.96; filter: drop-shadow(0 0 8px var(--accent-secondary)) hue-rotate(0deg); transform: translate(0,0); }
+      48% { opacity: 0.94; filter: drop-shadow(0 0 12px var(--accent-pink)) hue-rotate(18deg); }
+      50% { opacity: 0.72; transform: translate(-1.5px, 0.5px) skewX(-2deg); }
+      52% { opacity: 0.98; transform: translate(1.5px, -0.5px) skewX(2deg); }
+      76% { opacity: 0.85; filter: drop-shadow(0 0 10px var(--accent-primary)) hue-rotate(-15deg); }
+    }
+    .holo-glitch {
+      animation: holoFlicker 3.2s infinite;
+    }
+    .pixelated-fx {
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
+
+    /* ----- TOP STATUS BAR ----- */
+    #topStatus {
+      position: fixed; top: 0; left: 0; right: 0; height: 36px;
+      background: rgba(8, 6, 20, 0.92); backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--glass-border);
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 10px; z-index: 20000; font-size: 0.72rem;
+    }
+    .status-pill {
+      display: flex; align-items: center; gap: 6px;
+      padding: 2px 8px; border-radius: 12px;
+      background: rgba(255, 255, 255, 0.06); border: 1px solid var(--glass-border);
+    }
+    .top-actions { display: flex; gap: 5px; align-items: center; overflow-x: auto; }
+    .mode-switch-btn {
+      cursor: pointer; font-weight: 700; letter-spacing: 0.4px;
+      background: linear-gradient(90deg, var(--accent-primary), var(--accent-secondary));
+      color: #050510; border: none; padding: 3px 8px; border-radius: 10px;
+      font-size: 0.65rem; box-shadow: var(--glow); white-space: nowrap;
+    }
+
+    /* ----- LEFT & RIGHT SLIM HUD RAILS ----- */
+    .hud-rail {
+      position: fixed; top: 36px; bottom: 76px; width: 46px;
+      background: var(--glass-bg); backdrop-filter: blur(12px);
+      display: flex; flex-direction: column; align-items: center;
+      padding: 8px 4px; gap: 8px; z-index: 15000; overflow-y: auto;
+    }
+    #leftHud { left: 0; border-right: 1px solid var(--glass-border); }
+    #rightHud { right: 0; border-left: 1px solid var(--glass-border); }
+    .hud-btn {
+      width: 35px; height: 35px; border-radius: 11px;
+      background: rgba(255, 255, 255, 0.06); border: 1px solid var(--glass-border);
+      color: var(--text-main); font-size: 1rem;
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer; transition: transform 0.15s, background 0.2s; flex-shrink: 0;
+    }
+    .hud-btn:active { transform: scale(0.9); }
+
+    /* ----- SWIPEABLE 4-PAGE CONSOLE WORKSPACE ----- */
+    #swipeViewport {
+      position: fixed; top: 36px; left: 46px; right: 46px; bottom: 76px;
+      overflow: hidden;
+    }
+    #swipeTrack {
+      display: flex; width: 400%; height: 100%;
+      transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .workspace-page {
+      width: 25%; height: 100%; overflow-y: auto; padding: 10px;
+      position: relative;
+    }
+
+    /* ----- DRAGGABLE GLASS CARDS ----- */
+    .hud-card {
+      background: var(--glass-bg); backdrop-filter: blur(14px);
+      border: 1px solid var(--glass-border); border-radius: 16px;
+      padding: 12px; margin-bottom: 12px; box-shadow: var(--glow);
+      transition: transform 0.15s, border-color 0.2s;
+    }
+    .hud-card.dragging-card { opacity: 0.55; border-style: dashed; border-color: var(--accent-secondary); }
+    .hud-card-header {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 8px; font-size: 0.82rem; font-weight: 700;
+      color: var(--accent-secondary); cursor: grab;
+    }
+    .drag-grip { font-size: 0.75rem; color: var(--text-muted); margin-right: 6px; }
+
+    /* Preset Buttons & Slider */
+    .preset-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 10px; }
+    .preset-btn {
+      padding: 7px 4px; border-radius: 10px; border: 1px solid var(--glass-border);
+      background: rgba(255, 255, 255, 0.05); color: var(--text-main);
+      font-size: 0.66rem; font-weight: 600; cursor: pointer; text-align: center;
+    }
+    .preset-btn.active {
+      background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
+      color: #070512; border-color: transparent;
+    }
+    input[type="range"]#scenarioSlider, input[type="range"].hud-range {
+      -webkit-appearance: none; width: 100%; height: 11px; border-radius: 8px;
+      background: linear-gradient(90deg, #00f0ff, #b84dff, #ff7b00, #ff2a55);
+      outline: none; border: 1px solid rgba(255,255,255,0.3);
+    }
+    input[type="range"]#scenarioSlider::-webkit-slider-thumb {
+      -webkit-appearance: none; width: 22px; height: 22px; border-radius: 50%;
+      background: #ffffff; border: 3px solid var(--accent-primary);
+      box-shadow: 0 0 12px #fff; cursor: pointer;
+    }
+
+    /* KPIs & Orange Alert */
+    .kpi-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    @media (min-width: 720px) { .kpi-grid { grid-template-columns: repeat(4, 1fr); } }
+    .kpi-box {
+      background: rgba(0, 0, 0, 0.38); border: 1px solid var(--glass-border);
+      border-radius: 12px; padding: 8px;
+    }
+    .kpi-label { font-size: 0.64rem; color: var(--text-muted); }
+    .kpi-val { font-size: 1rem; font-weight: 800; margin-top: 2px; }
+    .orange-alert {
+      background: rgba(255, 123, 0, 0.16);
+      border: 1px solid #ff7b00; border-left: 4px solid #ff7b00;
+      border-radius: 12px; padding: 9px; font-size: 0.72rem;
+      color: #ffd8b0; margin-bottom: 10px;
+    }
+
+    /* Guardian Channels & JRPG Cards */
+    .channel-grid { display: grid; grid-template-columns: 1fr; gap: 8px; }
+    @media (min-width: 720px) { .channel-grid { grid-template-columns: repeat(2, 1fr); } }
+    .channel-card {
+      background: rgba(10, 8, 26, 0.75); border: 1px solid var(--glass-border);
+      border-radius: 12px; padding: 9px; display: flex; flex-direction: column; gap: 6px;
+    }
+    .channel-top { display: flex; justify-content: space-between; align-items: center; font-size: 0.76rem; font-weight: 700; }
+    .badge-live { background: #00e676; color: #05140a; padding: 2px 6px; border-radius: 6px; font-size: 0.6rem; font-weight: 800; }
+    .badge-alert { background: #ff2a55; color: #fff; padding: 2px 6px; border-radius: 6px; font-size: 0.6rem; font-weight: 800; }
+    .mini-btn {
+      padding: 5px 8px; border-radius: 8px; border: 1px solid var(--glass-border);
+      background: rgba(255,255,255,0.08); color: var(--text-main);
+      font-size: 0.68rem; cursor: pointer;
+    }
+    .mini-btn:active { background: var(--accent-primary); color: #000; }
+
+    /* ----- APP & CATEYE LIBRARY TILES ----- */
+    .tile-grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+      gap: 10px; padding-top: 6px;
+    }
+    .app-tile {
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: 8px 4px; border-radius: 14px;
+      background: rgba(255, 255, 255, 0.05); border: 1px solid var(--glass-border);
+      cursor: grab; transition: transform 0.15s, border-color 0.2s; position: relative;
+    }
+    .app-tile:hover { border-color: var(--accent-secondary); background: rgba(255,255,255,0.1); }
+    .app-tile-icon {
+      width: 52px; height: 52px; border-radius: 13px; overflow: hidden;
+      background: linear-gradient(145deg, rgba(184,77,255,0.28), rgba(0,240,255,0.18));
+      border: 1px solid var(--glass-border);
+      display: flex; align-items: center; justify-content: center; font-size: 1.5rem;
+      margin-bottom: 4px;
+    }
+    .app-tile-icon img { width: 100%; height: 100%; object-fit: contain; }
+    .app-tile-label {
+      font-size: 0.64rem; text-align: center; max-width: 78px;
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+
+    /* ----- CATEYE CUTOUT STUDIO ----- */
+    .studio-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; }
+    .hud-input {
+      background: rgba(0,0,0,0.45); border: 1px solid var(--glass-border);
+      color: var(--text-main); padding: 6px 8px; border-radius: 8px; font-size: 0.74rem;
+    }
+    #cutoutPreviewCanvas {
+      max-width: 140px; max-height: 140px; border-radius: 12px;
+      border: 1px dashed var(--accent-secondary);
+      background-image: linear-gradient(45deg, #1b1736 25%, transparent 25%), linear-gradient(-45deg, #1b1736 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #1b1736 75%), linear-gradient(-45deg, transparent 75%, #1b1736 75%);
+      background-size: 16px 16px;
+      background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+    }
+
+    /* ----- FLOATING GLASS APP WINDOW ----- */
+    .hud-window {
+      position: fixed; top: 52px; left: 54px; width: calc(100% - 108px); max-width: 620px;
+      height: 68vh; background: var(--glass-bg); backdrop-filter: blur(18px);
+      border: 1px solid var(--accent-secondary); border-radius: 16px;
+      box-shadow: 0 12px 40px rgba(0,0,0,0.9); z-index: 25000;
+      display: flex; flex-direction: column; overflow: hidden;
+    }
+    .win-bar {
+      padding: 8px 12px; background: rgba(0,0,0,0.5);
+      border-bottom: 1px solid var(--glass-border);
+      display: flex; justify-content: space-between; align-items: center;
+      cursor: grab; font-size: 0.78rem; font-weight: 700;
+    }
+    .win-body { flex: 1; overflow: auto; padding: 8px; }
+    .win-body iframe { width: 100%; height: 100%; border: none; border-radius: 8px; background: #070512; }
+
+    /* ----- M0uZ3 / FOX CHARACTER STAGE WITH CUTOUT SPRITE ----- */
+    #characterBox {
+      position: fixed; bottom: 82px; right: 52px; width: 255px;
+      background: var(--glass-bg); backdrop-filter: blur(14px);
+      border: 1px solid var(--accent-primary); border-radius: 16px;
+      padding: 8px 10px; z-index: 19000; font-size: 0.7rem;
+      box-shadow: var(--glow); display: flex; gap: 8px; align-items: center;
+    }
+    #charSpriteWrap {
+      width: 56px; height: 56px; flex-shrink: 0; border-radius: 12px;
+      display: flex; align-items: center; justify-content: center;
+      overflow: hidden; background: rgba(0,0,0,0.25); border: 1px solid var(--glass-border);
+      font-size: 2rem; cursor: pointer;
+    }
+    #charSpriteWrap img { width: 100%; height: 100%; object-fit: contain; }
+    .char-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 3px; font-weight: 800; color: var(--accent-secondary); }
+    .cat-clip-btn {
+      background: var(--accent-primary); color: #050510; border: none;
+      border-radius: 8px; padding: 2px 6px; font-size: 0.62rem; font-weight: 800; cursor: pointer;
+    }
+
+    /* ----- BOTTOM NAVIGATION & DOCK ----- */
+    #bottomNav {
+      position: fixed; bottom: 0; left: 0; right: 0; height: 76px;
+      background: rgba(8, 6, 20, 0.95); backdrop-filter: blur(14px);
+      border-top: 1px solid var(--glass-border); z-index: 20000;
+      display: flex; flex-direction: column; justify-content: space-between; padding: 5px 8px;
+    }
+    .swipe-pills { display: flex; justify-content: center; gap: 5px; overflow-x: auto; }
+    .page-pill {
+      padding: 3px 9px; border-radius: 11px; font-size: 0.64rem; font-weight: 700;
+      background: rgba(255,255,255,0.06); border: 1px solid var(--glass-border);
+      color: var(--text-muted); cursor: pointer; white-space: nowrap;
+    }
+    .page-pill.active { background: var(--accent-secondary); color: #050510; border-color: transparent; }
+    .dock-row { display: flex; justify-content: center; align-items: center; gap: 10px; }
+    .dock-icon {
+      width: 36px; height: 36px; border-radius: 10px;
+      background: rgba(255,255,255,0.08); border: 1px solid var(--glass-border);
+      display: flex; align-items: center; justify-content: center; font-size: 1.15rem; cursor: pointer;
+    }
+
+    .note-box {
+      width: 100%; min-height: 95px; background: rgba(0,0,0,0.45);
+      border: 1px solid var(--glass-border); border-radius: 12px;
+      color: var(--text-main); padding: 9px; font-family: inherit; font-size: 0.78rem; margin-bottom: 8px;
+    }
+    body.zoom-accessible { font-size: 118%; }
+  </style>
+</head>
+<body>
+
+  <!-- TOP HUD BAR -->
+  <div id="topStatus">
+    <div class="status-pill">🐰 <strong>BURNINGXBUNNY 5.0.5</strong></div>
+    <div class="top-actions">
+      <button class="mode-switch-btn" onclick="cycleScreenFx()" id="fxBtn">✨ FX: HOLO</button>
+      <button class="mode-switch-btn" onclick="document.body.classList.toggle('zoom-accessible')">🔍 ZOOM</button>
+      <button class="mode-switch-btn" onclick="document.body.classList.toggle('mode-dystopia')">⚡ UTOPIA/DYSTOPIA</button>
+    </div>
+  </div>
+
+  <!-- LEFT RAIL: REPO & UPLOAD -->
+  <div id="leftHud">
+    <button class="hud-btn" onclick="goToPage(1)" title="CATeye Library">👁️</button>
+    <button class="hud-btn" onclick="syncAllRepos()" title="Sync GitHub Repos">🔄</button>
+    <button class="hud-btn" onclick="openQuickWindow('https://google.com', '🌐 Browser')" title="Browser">🌐</button>
+    <button class="hud-btn" onclick="document.getElementById('spriteUpload').click()" title="Upload Sprite / File">📤</button>
+    <input type="file" id="spriteUpload" style="display:none" multiple />
+  </div>
+
+  <!-- RIGHT RAIL: 1-CLICK CONSOLE TABS -->
+  <div id="rightHud">
+    <button class="hud-btn" onclick="goToPage(0)" title="1. Shelter Monitor">🛡️</button>
+    <button class="hud-btn" onclick="goToPage(1)" title="2. CATeye & Cutout Studio">🐱</button>
+    <button class="hud-btn" onclick="goToPage(2)" title="3. JRPG GameHUD & Apps">⚔️</button>
+    <button class="hud-btn" onclick="goToPage(3)" title="4. Notes & Reality Check">📝</button>
+    <button class="hud-btn" onclick="saveFullArchitecture()" title="Save Architecture">💾</button>
+  </div>
+
+  <!-- SWIPEABLE 4-PAGE CONSOLE -->
+  <div id="swipeViewport">
+    <div id="swipeTrack">
+
+      <!-- PAGE 0: SHELTER MONITOR GAMIFICATION -->
+      <div class="workspace-page" id="page0" data-sort-zone="page0">
+        <div class="orange-alert">
+          ⚠️ <strong>DATA RESEARCH NOTICE:</strong> Current figures reflect modeled 151-day winter estimates (300 places, ~3,600 m², Billwerder-Moorfleet). Missing longitudinal shelter data means actual chronic illness and mortality figures may vary.
+        </div>
+
+        <div class="hud-card" draggable="true" data-card-id="simCard">
+          <div class="hud-card-header">
+            <span><span class="drag-grip">⠿</span>🏢 SHELTER MONITOR // ENDING SIMULATOR</span>
+            <span id="endingBadge" class="badge-live">ENDING: OPTIMAL UTOPIA</span>
+          </div>
+
+          <div class="preset-row">
+            <button class="preset-btn active" onclick="setScenario(0)">1. 24/7 Best Care</button>
+            <button class="preset-btn" onclick="setScenario(33)">2. AI + Security</button>
+            <button class="preset-btn" onclick="setScenario(66)">3. Centrist 150/150</button>
+            <button class="preset-btn" onclick="setScenario(100)">4. Dystopian Lv.5</button>
+          </div>
+
+          <div style="margin: 8px 0;">
+            <div style="display:flex; justify-content:space-between; font-size:0.68rem; margin-bottom:4px;">
+              <span>🌈 UTOPIA (Lv.2.5–3.5 + 24/7)</span>
+              <strong id="sliderLabel">0% Dystopia</strong>
+              <span>🔥 DYSTOPIA (Lv.5 + 10h Open)</span>
+            </div>
+            <input type="range" id="scenarioSlider" min="0" max="100" value="0" oninput="updateSimulation(this.value)" />
+          </div>
+
+          <div class="kpi-grid">
+            <div class="kpi-box"><div class="kpi-label">Heating + Decay</div><div class="kpi-val" id="kpiCost" style="color:#00f0ff;">€24,300</div></div>
+            <div class="kpi-box"><div class="kpi-label">Staffing + Ops</div><div class="kpi-val" id="kpiStaffCost" style="color:#b84dff;">€142,000</div></div>
+            <div class="kpi-box"><div class="kpi-label">Mold / Toxin Risk</div><div class="kpi-val" id="kpiMold" style="color:#00e676;">8% (Clean)</div></div>
+            <div class="kpi-box"><div class="kpi-label">Residents (300)</div><div class="kpi-val" id="kpiHealth" style="color:#ffd700;">264 Healthy / 0 Risk</div></div>
+          </div>
+        </div>
+
+        <div class="hud-card" draggable="true" data-card-id="channelCard">
+          <div class="hud-card-header">
+            <span><span class="drag-grip">⠿</span>📡 LIVE GUARDIAN & WORKER CHANNELS</span>
+            <span style="font-size:0.66rem; color:var(--text-muted);">Tap action to dispatch</span>
+          </div>
+          <div class="channel-grid" id="channelGrid"></div>
+        </div>
+      </div>
+
+      <!-- PAGE 1: CATEYE LIBRARY (worldpeacebtn/BunnyXDetective/0) + CHROMA CUTOUT STUDIO -->
+      <div class="workspace-page" id="page1" data-sort-zone="page1">
+        <div class="hud-card" draggable="true" data-card-id="cutoutStudioCard">
+          <div class="hud-card-header">
+            <span><span class="drag-grip">⠿</span>✂️ CATEYE BACKGROUND CUTOUT & HOLO FILTER STUDIO</span>
+            <button class="mini-btn" onclick="document.getElementById('spriteUpload').click()">+ Upload File</button>
+          </div>
+          <div class="studio-row">
+            <canvas id="cutoutPreviewCanvas" width="120" height="120"></canvas>
+            <div style="flex:1; display:flex; flex-direction:column; gap:6px;">
+              <input type="text" id="avatarNameInput" class="hud-input" value="M0uZ3" placeholder="Avatar Name (e.g. M0uZ3, Fox)" />
+              <div style="display:flex; gap:6px; align-items:center; font-size:0.68rem;">
+                <span>Cutout Tolerance:</span>
+                <input type="range" id="cutoutTol" min="0" max="140" value="45" style="flex:1;" oninput="reprocessActiveImage()" />
+              </div>
+              <div style="display:flex; gap:5px; flex-wrap:wrap;">
+                <select id="spriteFilterSelect" class="hud-input" onchange="reprocessActiveImage()">
+                  <option value="holo">✨ Holo Glitch + Flicker</option>
+                  <option value="neon">🌈 Cyber Neon</option>
+                  <option value="pixel">👾 Pixelated Retro</option>
+                  <option value="dystopia">🩸 Red Dystopia</option>
+                  <option value="none">📷 Clean Cutout</option>
+                </select>
+                <button class="mini-btn" onclick="applySpriteToCharacter()">🎭 Equip to HUD</button>
+                <button class="mini-btn" onclick="saveItemToCateye()">💾 Save to CATeye</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="hud-card" draggable="true" data-card-id="cateyeLibCard">
+          <div class="hud-card-header">
+            <span><span class="drag-grip">⠿</span>👁️ CATEYE LIBRARY (BunnyXDetective/0 + Uploads)</span>
+            <span id="cateyeCountBadge" style="font-size:0.68rem;">Syncing...</span>
+          </div>
+          <div class="tile-grid" id="cateyeGrid"></div>
+        </div>
+      </div>
+
+      <!-- PAGE 2: JRPG QUEST CONSOLE & FETCHED GITHUB APPS (Ai + GameHUD) -->
+      <div class="workspace-page" id="page2" data-sort-zone="page2">
+        <div class="hud-card" draggable="true" data-card-id="jrpgCard">
+          <div class="hud-card-header">
+            <span><span class="drag-grip">⠿</span>⚔️ JRPG SHELTER GUARDIAN QUEST // GameHUD LINK</span>
+            <span class="badge-live" id="jrpgLvlBadge">LVL 05 · DETECTIVE</span>
+          </div>
+          <div style="background:rgba(0,0,0,0.45); border:1px solid var(--glass-border); border-radius:12px; padding:9px; margin-bottom:8px; font-size:0.74rem;">
+            <div style="display:flex; justify-content:space-between; margin-bottom:4px;">
+              <span>❤️ Building HP: <strong id="jrpgHp">92 / 100</strong></span>
+              <span>⚡ Air Mana: <strong id="jrpgMp">88 / 100</strong></span>
+              <span>🏆 XP: <strong id="jrpgXp">420</strong></span>
+            </div>
+            <div id="jrpgLog" style="color:var(--accent-secondary); font-size:0.7rem;">
+              ▶ Encounter: Thermal Draft Demon in Block B! Cast [Stoßlüften Wave] or launch a GameHUD module below.
+            </div>
+          </div>
+          <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px;">
+            <button class="mini-btn" onclick="jrpgCast('Stoßlüften Wave', 15)">🌬️ Cast Stoßlüften</button>
+            <button class="mini-btn" onclick="jrpgCast('Valve Harmony', 25)">🛡️ Valve Harmony</button>
+            <button class="mini-btn" onclick="syncAllRepos()">🔄 Refresh GameHUD & Ai</button>
+          </div>
+          <div class="hud-card-header" style="margin-top:6px;">
+            <span>🎮 FETCHED FROM worldpeacebtn/GameHUD</span>
+            <span id="gameHudCount" style="font-size:0.68rem;">Loading...</span>
+          </div>
+          <div class="tile-grid" id="gameHudGrid"></div>
+        </div>
+
+        <div class="hud-card" draggable="true" data-card-id="aiRepoCard">
+          <div class="hud-card-header">
+            <span><span class="drag-grip">⠿</span>📦 FETCHED FROM worldpeacebtn/Ai</span>
+            <span id="aiRepoCount" style="font-size:0.68rem;">Loading...</span>
+          </div>
+          <div class="tile-grid" id="aiAppsGrid"></div>
+        </div>
+      </div>
+
+      <!-- PAGE 3: NOTES, CAT CLIPPER & REALITY CHECKER -->
+      <div class="workspace-page" id="page3" data-sort-zone="page3">
+        <div class="hud-card" draggable="true" data-card-id="notesCard">
+          <div class="hud-card-header">
+            <span><span class="drag-grip">⠿</span>📝 SMART AUTO-TAGGED NOTEBOOK</span>
+            <button class="mini-btn" onclick="saveCurrentNote()">💾 Save Note</button>
+          </div>
+          <textarea id="noteEditor" class="note-box" placeholder="Highlight any text on screen and click 🐱 CLIP to save automatically..."></textarea>
+          <div id="savedNotesList" style="display:flex; flex-direction:column; gap:6px;"></div>
+        </div>
+
+        <div class="hud-card" draggable="true" data-card-id="realityCard">
+          <div class="hud-card-header">
+            <span><span class="drag-grip">⠿</span>🔎 REALITY CHECKER & ARCHITECTURE EXPORT</span>
+          </div>
+          <div style="display:flex; gap:6px; margin-bottom:8px;">
+            <input type="number" id="rcRooms" value="300" class="hud-input" style="width:30%;" />
+            <input type="number" id="rcKwhPrice" value="0.15" step="0.01" class="hud-input" style="width:30%;" />
+            <button class="mini-btn" onclick="runRealityCheck()" style="flex:1;">⚡ Recalculate</button>
+          </div>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button class="mini-btn" onclick="saveFullArchitecture()">💾 Save Layout & Cutouts</button>
+            <button class="mini-btn" onclick="exportArchitectureJson()">📥 Download JSON Backup</button>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- CHARACTER HUD WITH EQUIPPED CUTOUT SPRITE -->
+  <div id="characterBox">
+    <div id="charSpriteWrap" class="holo-glitch" onclick="toggleCharacter()" title="Tap to switch M0uZ3 / Fox">🐰</div>
+    <div style="flex:1; min-width:0;">
+      <div class="char-header">
+        <span id="charName">🐰 M0uZ3 // MONITOR</span>
+        <button class="cat-clip-btn" onclick="clipSelectionToNote()">🐱 CLIP</button>
+      </div>
+      <div id="charDialogue" style="line-height:1.25;">
+        "Keep radiators at 2.5–3.5 with 24/7 open access to prevent mold decay and protect all 300 residents."
+      </div>
+    </div>
+  </div>
+
+  <!-- BOTTOM NAVIGATION & DOCK -->
+  <div id="bottomNav">
+    <div class="swipe-pills">
+      <button class="page-pill active" id="pill0" onclick="goToPage(0)">1. Shelter</button>
+      <button class="page-pill" id="pill1" onclick="goToPage(1)">2. CATeye</button>
+      <button class="page-pill" id="pill2" onclick="goToPage(2)">3. JRPG & Apps</button>
+      <button class="page-pill" id="pill3" onclick="goToPage(3)">4. Notes</button>
+    </div>
+    <div class="dock-row">
+      <div class="dock-icon" onclick="openRepoApp('worldpeacebtn', 'Ai', 'CREATORBOARD')" title="CREATORBOARD">🎨</div>
+      <div class="dock-icon" onclick="openRepoApp('worldpeacebtn', 'Ai', 'MUSICSHELL0')" title="MUSICSHELL0">🎵</div>
+      <div class="dock-icon" onclick="openRepoApp('worldpeacebtn', 'Ai', 'COSMICSHELL0')" title="COSMICSHELL0">🌠</div>
+      <div class="dock-icon" onclick="toggleCharacter()" title="Switch Avatar">🦊</div>
+    </div>
+  </div>
+
+  <script>
+    // ===== STATE & STORAGE =====
+    const ARCH_KEY = 'burningxbunny_arch_v505';
+    let currentPage = 0;
+    let basePlaces = 300;
+    let baseRate = 0.15;
+    let isFox = false;
+    let jrpgXp = 420;
+    let activeImageObj = null;
+    let activeProcessedDataUrl = null;
+    let activeFileName = 'M0uZ3_sprite.png';
+    let equippedSpriteUrl = null;
+    let equippedAvatarName = 'M0uZ3';
+    let cateyeItems = [];
+    let notes = [];
+    let fxStates = ['✨ FX: HOLO', '🌈 FX: NEON', '📺 FX: CRT', '🧼 FX: CLEAN'];
+    let fxIdx = 0;
+
+    // ===== SWIPE NAVIGATION =====
+    const swipeTrack = document.getElementById('swipeTrack');
+    const viewport = document.getElementById('swipeViewport');
+
+    function goToPage(idx) {
+      currentPage = Math.max(0, Math.min(3, idx));
+      swipeTrack.style.transform = `translateX(-\({currentPage * 25}\%)`; [0, 1, 2, 3].forEach(i => { document.getElementById('pill' + i).classList.toggle('active', i === currentPage); }); }  let touchStartX = 0, touchStartY = 0; viewport.addEventListener('touchstart', e => { if (e.target.closest('input[type="range"]')) return; touchStartX = e.touches[0].clientX; touchStartY = e.touches[0].clientY; }, { passive: true });  viewport.addEventListener('touchend', e => { if (!touchStartX) return; const dx = e.changedTouches[0].clientX - touchStartX; const dy = e.changedTouches[0].clientY - touchStartY; if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.3) { if (dx < 0) goToPage(currentPage + 1); else goToPage(currentPage - 1); } touchStartX = 0; }, { passive: true });  // ===== SCREEN FX & CHARACTER TOGGLE ===== function cycleScreenFx() { fxIdx = (fxIdx + 1) \% fxStates.length; document.getElementById('fxBtn').textContent = fxStates[fxIdx]; document.body.classList.remove('fx-neon', 'fx-crt'); const wrap = document.getElementById('charSpriteWrap'); wrap.classList.remove('holo-glitch', 'pixelated-fx'); if (fxIdx === 0) wrap.classList.add('holo-glitch'); if (fxIdx === 1) { document.body.classList.add('fx-neon'); wrap.classList.add('holo-glitch'); } if (fxIdx === 2) { document.body.classList.add('fx-crt'); wrap.classList.add('pixelated-fx'); } }  function toggleCharacter() { isFox = !isFox; const label = isFox ? '🦊 FOX // AUDITOR' : `🐰 \){equippedAvatarName} // MONITOR`;
+      document.getElementById('charName').textContent = label;
+      const wrap = document.getElementById('charSpriteWrap');
+      if (!isFox && equippedSpriteUrl) {
+        wrap.innerHTML = `<img src="equippedSpriteUrl" alt="{equippedAvatarName}" />`;
+      } else {
+        wrap.textContent = isFox ? '🦊' : '🐰';
+      }
+      updateSimulation(document.getElementById('scenarioSlider').value);
+    }
+
+    // ===== CHROMA-KEY BACKGROUND CUTOUT & FILTER ENGINE =====
+    document.getElementById('spriteUpload').addEventListener('change', e => {
+      const files = Array.from(e.target.files);
+      if (!files.length) return;
+      files.forEach((file, idx) => {
+        activeFileName = file.name;
+        if (file.type.startsWith('image/')) {
+          const reader = new FileReader();
+          reader.onload = ev => {
+            const img = new Image();
+            img.onload = () => {
+              activeImageObj = img;
+              reprocessActiveImage();
+              if (idx === 0) goToPage(1);
+            };
+            img.src = ev.target.result;
+          };
+          reader.readAsDataURL(file);
+        } else {
+          // Non-image file attachment added directly to CATeye library
+          cateyeItems.unshift({
+            name: file.name,
+            avatarName: document.getElementById('avatarNameInput').value || file.name,
+            type: 'file',
+            filter: 'none',
+            url: '#'
+          });
+          renderCateyeGrid();
+        }
+      });
+    });
+
+    function reprocessActiveImage() {
+      if (!activeImageObj) return;
+      const canvas = document.getElementById('cutoutPreviewCanvas');
+      const ctx = canvas.getContext('2d');
+      const tol = Number(document.getElementById('cutoutTol').value);
+      const filterMode = document.getElementById('spriteFilterSelect').value;
+
+      const scale = Math.min(120 / activeImageObj.width, 120 / activeImageObj.height);
+      const w = Math.max(1, Math.round(activeImageObj.width * scale));
+      const h = Math.max(1, Math.round(activeImageObj.height * scale));
+      canvas.width = w;
+      canvas.height = h;
+      ctx.clearRect(0, 0, w, h);
+      ctx.drawImage(activeImageObj, 0, 0, w, h);
+
+      const imgData = ctx.getImageData(0, 0, w, h);
+      const d = imgData.data;
+      // Sample top-left corner pixel as background key color
+      const bgR = d[0], bgG = d[1], bgB = d[2];
+
+      for (let i = 0; i < d.length; i += 4) {
+        const dr = d[i] - bgR, dg = d[i + 1] - bgG, db = d[i + 2] - bgB;
+        const dist = Math.sqrt(dr * dr + dg * dg + db * db);
+        if (dist <= tol) {
+          d[i + 3] = 0; // Transparent cutout
+        } else if (filterMode === 'holo') {
+          d[i] = Math.min(255, d[i] * 0.9 + 45);
+          d[i + 2] = Math.min(255, d[i + 2] * 1.2 + 55);
+        } else if (filterMode === 'neon') {
+          d[i] = Math.min(255, d[i] * 1.25);
+          d[i + 1] = Math.min(255, d[i + 1] * 1.2);
+          d[i + 2] = Math.min(255, d[i + 2] * 1.35);
+        } else if (filterMode === 'dystopia') {
+          d[i] = Math.min(255, d[i] * 1.35 + 40);
+          d[i + 1] = d[i + 1] * 0.55;
+          d[i + 2] = d[i + 2] * 0.65;
+        }
+      }
+      ctx.putImageData(imgData, 0, 0);
+
+      // Pixelation pass if chosen
+      if (filterMode === 'pixel') {
+        const tmp = document.createElement('canvas');
+        tmp.width = Math.max(16, Math.floor(w / 3));
+        tmp.height = Math.max(16, Math.floor(h / 3));
+        tmp.getContext('2d').drawImage(canvas, 0, 0, tmp.width, tmp.height);
+        ctx.imageSmoothingEnabled = false;
+        ctx.clearRect(0, 0, w, h);
+        ctx.drawImage(tmp, 0, 0, w, h);
+      }
+
+      activeProcessedDataUrl = canvas.toDataURL('image/png');
+    }
+
+    function applySpriteToCharacter() {
+      if (!activeProcessedDataUrl) return;
+      equippedSpriteUrl = activeProcessedDataUrl;
+      equippedAvatarName = document.getElementById('avatarNameInput').value.trim() || 'M0uZ3';
+      isFox = false;
+      const wrap = document.getElementById('charSpriteWrap');
+      wrap.innerHTML = `<img src="equippedSpriteUrl" alt="{equippedAvatarName}" />`;
+      wrap.classList.add('holo-glitch');
+      document.getElementById('charName').textContent = `🐰 \({equippedAvatarName} // MONITOR`; }  function saveItemToCateye() { const avName = document.getElementById('avatarNameInput').value.trim() \vert{}\vert{} activeFileName; const filterMode = document.getElementById('spriteFilterSelect').value; if (!activeProcessedDataUrl) return; cateyeItems.unshift({ name: activeFileName, avatarName: avName, type: 'image', filter: filterMode, url: activeProcessedDataUrl }); renderCateyeGrid(); saveFullArchitecture(); }  // ===== GITHUB REPO FETCHERS (BunnyXDetective/0, GameHUD, Ai) ===== async function fetchRepoFolder(user, repo, path = '') { const api = `https://github.com{user}/\){repo}/contents\({path ? '/' + path : ''}`; try { const res = await fetch(api); if (!res.ok) return []; const data = await res.json(); return Array.isArray(data) ? data : []; } catch (e) { return []; } }  async function syncAllRepos() { // 1. CATeye Library from worldpeacebtn/BunnyXDetective/0 document.getElementById('cateyeCountBadge').textContent = 'Syncing...'; const detectiveFiles = await fetchRepoFolder('worldpeacebtn', 'BunnyXDetective', '0'); const remoteCateye = detectiveFiles .filter(f => f.type === 'file') .map(f => ({ name: f.name, avatarName: f.name.replace(/\.[^/.]+$/, ''), type: /\.(png\vert{}jpg\vert{}jpeg\vert{}gif\vert{}webp\vert{}svg)$/i.test(f.name) ? 'image' : 'file', filter: 'holo', url: f.download_url \vert{}\vert{} `https://githubusercontent.com{f.name}` })); // Merge remote items without wiping local cutouts const localOnly = cateyeItems.filter(i => i.url && i.url.startsWith('data:')); cateyeItems = [...localOnly, ...remoteCateye]; renderCateyeGrid();  // 2. JRPG Apps from worldpeacebtn/GameHUD document.getElementById('gameHudCount').textContent = 'Syncing...'; const gameFiles = await fetchRepoFolder('worldpeacebtn', 'GameHUD', ''); const gameHtml = gameFiles.filter(f => f.type === 'file' && f.name.endsWith('.html')); renderRepoTiles('gameHudGrid', 'gameHudCount', gameHtml, 'worldpeacebtn', 'GameHUD', '⚔️');  // 3. Apps from worldpeacebtn/Ai document.getElementById('aiRepoCount').textContent = 'Syncing...'; const aiFiles = await fetchRepoFolder('worldpeacebtn', 'Ai', ''); const aiHtml = aiFiles.filter(f => f.type === 'file' && f.name.endsWith('.html')); renderRepoTiles('aiAppsGrid', 'aiRepoCount', aiHtml, 'worldpeacebtn', 'Ai', '⚡'); }  function renderCateyeGrid() { const grid = document.getElementById('cateyeGrid'); document.getElementById('cateyeCountBadge').textContent = `\){cateyeItems.length} Assets`;
+      if (!cateyeItems.length) {
+        grid.innerHTML = `<div style="grid-column:1/-1; font-size:0.72rem; color:var(--text-muted);">No files yet in BunnyXDetective/0. Upload a photo above to create a Holo Cutout!</div>`;
+        return;
+      }
+      grid.innerHTML = cateyeItems.map((item, idx) => `
+        <div class="app-tile" onclick="equipFromCateye(\${idx})">
+          <div class="app-tile-icon holo-glitch">
+            \${item.type === 'image' ? `<img src="${item.url}" alt="${item.avatarName}" />` : '📁'}
+          </div>
+          <div class="app-tile-label">\${item.avatarName}</div>
+        </div>
+      `).join('');
+    }
+
+    function equipFromCateye(idx) {
+      const item = cateyeItems[idx];
+      if (!item) return;
+      if (item.type === 'image') {
+        equippedSpriteUrl = item.url;
+        equippedAvatarName = item.avatarName;
+        isFox = false;
+        const wrap = document.getElementById('charSpriteWrap');
+        wrap.innerHTML = `<img src="\${item.url}" alt="\({item.avatarName}" />`; wrap.classList.add('holo-glitch'); document.getElementById('charName').textContent = `🐰 \){item.avatarName} // MONITOR`;
+      } else {
+        openQuickWindow(item.url, `📁 \({item.name}`); } }  function renderRepoTiles(gridId, badgeId, files, user, repo, defaultEmoji) { const grid = document.getElementById(gridId); const list = files.length ? files : [{ name: 'index.html' }]; document.getElementById(badgeId).textContent = `\){list.length} Apps`;
+      grid.innerHTML = list.map(f => {
+        const clean = f.name.replace('.html', '');
+        return `
+          <div class="app-tile" onclick="openRepoApp('\${user}', 'repo', '{clean}')">
+            <div class="app-tile-icon">\${defaultEmoji}</div>
+            <div class="app-tile-label">\${clean}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // Loads raw GitHub HTML cleanly inside srcdoc so GitHub's plain-text header never blocks rendering
+    async function openRepoApp(user, repo, fileBase) {
+      const rawUrl = `https://githubusercontent.com{user}/repo/main/{fileBase}.html`;
+      openQuickWindow('about:blank', `⚡ repo/{fileBase}`);
+      try {
+        const res = await fetch(rawUrl);
+        const htmlText = await res.text();
+        const iframe = document.querySelector('#activeGlassWin iframe');
+        if (iframe) iframe.srcdoc = htmlText;
+      } catch (e) {
+        const iframe = document.querySelector('#activeGlassWin iframe');
+        if (iframe) iframe.src = rawUrl;
+      }
+    }
+
+    function openQuickWindow(url, title) {
+      const existing = document.getElementById('activeGlassWin');
+      if (existing) existing.remove();
+      const win = document.createElement('div');
+      win.className = 'hud-window';
+      win.id = 'activeGlassWin';
+      win.innerHTML = `
+        <div class="win-bar" id="winDragBar">
+          <span>\${title}</span>
+          <button class="mini-btn" onclick="this.closest('.hud-window').remove()">✕</button>
+        </div>
+        <div class="win-body"><iframe src="\${url}"></iframe></div>
+      `;
+      document.body.appendChild(win);
+
+      const bar = win.querySelector('#winDragBar');
+      let ox = 0, oy = 0, dragging = false;
+      const startDrag = (cx, cy) => { dragging = true; const r = win.getBoundingClientRect(); ox = cx - r.left; oy = cy - r.top; };
+      const moveDrag = (cx, cy) => {
+        if (!dragging) return;
+        win.style.left = Math.max(8, Math.min(window.innerWidth - 180, cx - ox)) + 'px';
+        win.style.top = Math.max(38, Math.min(window.innerHeight - 140, cy - oy)) + 'px';
+      };
+      bar.addEventListener('mousedown', e => startDrag(e.clientX, e.clientY));
+      document.addEventListener('mousemove', e => moveDrag(e.clientX, e.clientY));
+      document.addEventListener('mouseup', () => dragging = false);
+      bar.addEventListener('touchstart', e => startDrag(e.touches[0].clientX, e.touches[0].clientY), { passive: true });
+      document.addEventListener('touchmove', e => moveDrag(e.touches[0].clientX, e.touches[0].clientY), { passive: true });
+      document.addEventListener('touchend', () => dragging = false);
+    }
+
+    // ===== JRPG MINI-ENGINE =====
+    function jrpgCast(spell, xpGain) {
+      jrpgXp += xpGain;
+      document.getElementById('jrpgXp').textContent = jrpgXp;
+      document.getElementById('jrpgLog').textContent = `✨ \({equippedAvatarName} cast [\){spell}]! Indoor humidity stabilized (+\({xpGain} XP).`; const cur = Number(document.getElementById('scenarioSlider').value); setScenario(Math.max(0, cur - 10)); }  // ===== SHELTER SIMULATION & GUARDIAN CHANNELS ===== const teams = [ { id: 'sec', name: '🛡️ Guardian Security Alpha', role: 'Perimeter & Window Sensor Watch', log: 'Monitoring exterior doors & draft alerts.' }, { id: 'soc', name: '🤝 Social Care Team', role: '24/7 Resident Support & Stoßlüften', log: 'Guiding healthy 5-min airing cycles.' }, { id: 'fac', name: '🔧 Facility & HVAC Techs', role: 'Valve Balancing & Mold Prevention', log: 'Radiators locked to optimal 2.5–3.5 curve.' }, { id: 'med', name: '🩺 Mobile Health & Air Unit', role: 'Humidity, CO₂ & Respiratory Triage', log: 'Indoor air quality within safe WHO limits.' } ];  function setScenario(val) { document.getElementById('scenarioSlider').value = val; document.querySelectorAll('.preset-btn').forEach((b, i) => { b.classList.toggle('active', [0, 33, 66, 100][i] === val); }); updateSimulation(val); }  function updateSimulation(val) { const d = Number(val) / 100; const scale = basePlaces / 300; const rateFactor = baseRate / 0.15;  const heatKwh = (216000 + d * 432000) * scale; const decayPenalty = Math.pow(d, 1.6) * 88000 * scale; const totalHeatAndDecay = Math.round(heatKwh * 0.15 * rateFactor + decayPenalty);  let staffCost = 142000; if (val >= 25 && val <= 45) staffCost = 64000; else if (val > 45 && val <= 80) staffCost = 115000; else if (val > 80) staffCost = 158000; staffCost = Math.round(staffCost * scale);  const moldPct = Math.round(8 + d * 78); const healthy = Math.round((264 - d * 158) * scale); const atRisk = Math.round((4 + d * 68) * scale);  document.getElementById('sliderLabel').textContent = `\){val}% Dystopia`;
+      document.getElementById('kpiCost').textContent = `€\({totalHeatAndDecay.toLocaleString()}`; document.getElementById('kpiStaffCost').textContent = `€\){staffCost.toLocaleString()}`;
+      document.getElementById('kpiMold').textContent = `\({moldPct}\% (\){moldPct < 25 ? 'Clean' : moldPct < 55 ? 'Damp' : 'Toxic'})`;
+      document.getElementById('kpiHealth').textContent = `healthy Healthy / {atRisk} Risk`;
+
+      const badge = document.getElementById('endingBadge');
+      if (val <= 20) { badge.textContent = 'ENDING: UTOPIAN SANCTUARY'; badge.className = 'badge-live'; }
+      else if (val <= 50) { badge.textContent = 'ENDING: AI AUSTERITY'; badge.className = 'badge-live'; }
+      else if (val <= 80) { badge.textContent = 'ENDING: CENTRIST SPLIT'; badge.className = 'badge-alert'; }
+      else { badge.textContent = 'ENDING: DYSTOPIAN DECAY'; badge.className = 'badge-alert'; }
+
+      const diag = document.getElementById('charDialogue');
+      diag.textContent = val > 60
+        ? `"Alert: Lv.5 + open windows spikes toxic mold to \({moldPct}\% and puts\){atRisk} residents at chronic risk!"`
+        : `"24/7 access + Level 3 valves keeps \${healthy} residents healthy and prevents €88k in winter wall decay."`;
+
+      const isAiOnly = val >= 25 && val <= 45;
+      const isDystopia = val > 65;
+      document.getElementById('channelGrid').innerHTML = teams.map(t => {
+        let status = 'ACTIVE', bClass = 'badge-live', note = t.log;
+        if (isAiOnly && (t.id === 'soc' || t.id === 'med')) { status = 'AI ONLY'; bClass = 'badge-alert'; note = 'Automated sensors active; human care reduced.'; }
+        else if (isDystopia) { status = 'STRESSED'; bClass = 'badge-alert'; note = 'High condensation, valve stress & respiratory calls.'; }
+        return `
+          <div class="channel-card">
+            <div class="channel-top"><span>\${t.name}</span><span class="bClass">{status}</span></div>
+            <div style="font-size:0.66rem; color:var(--text-muted);">t.role — {note}</div>
+            <div style="display:flex; gap:5px;">
+              <button class="mini-btn" onclick="jrpgCast('Stoßlüften Sweep', 10)">🪟 Airing Sweep</button>
+              <button class="mini-btn" onclick="jrpgCast('Lock Valves 3.0', 10)">🌡️ Lock Lv.3</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // ===== DRAG & DROP CARD ARCHITECTURE + SAVE/LOAD =====
+    let draggedCard = null;
+    document.querySelectorAll('.hud-card').forEach(card => {
+      card.addEventListener('dragstart', () => { draggedCard = card; card.classList.add('dragging-card'); });
+      card.addEventListener('dragend', () => { card.classList.remove('dragging-card'); draggedCard = null; saveFullArchitecture(); });
+    });
+    document.querySelectorAll('.workspace-page').forEach(zone => {
+      zone.addEventListener('dragover', e => {
+        e.preventDefault();
+        if (!draggedCard) return;
+        const afterEl = Array.from(zone.querySelectorAll('.hud-card:not(.dragging-card)')).find(el => {
+          const box = el.getBoundingClientRect();
+          return e.clientY < box.top + box.height / 2;
+        });
+        if (afterEl) zone.insertBefore(draggedCard, afterEl);
+        else zone.appendChild(draggedCard);
+      });
+    });
+
+    function saveFullArchitecture() {
+      const cardOrder = {};
+      document.querySelectorAll('.workspace-page').forEach(p => {
+        cardOrder[p.id] = Array.from(p.querySelectorAll('.hud-card')).map(c => c.dataset.cardId);
+      });
+      const payload = {
+        cardOrder,
+        equippedSpriteUrl,
+        equippedAvatarName,
+        cateyeItems: cateyeItems.slice(0, 12),
+        notes: notes.slice(0, 20),
+        basePlaces,
+        baseRate
+      };
+      try {
+        localStorage.setItem(ARCH_KEY, JSON.stringify(payload));
+        document.getElementById('charDialogue').textContent = `"Architecture, CATeye cutouts & layout saved to local HUD memory!"`;
+      } catch (e) {
+        document.getElementById('charDialogue').textContent = `"Saved active session (large sprite kept in memory)."`;
+      }
+    }
+
+    function loadFullArchitecture() {
+      try {
+        const raw = localStorage.getItem(ARCH_KEY);
+        if (!raw) return;
+        const data = JSON.parse(raw);
+        if (data.cardOrder) {
+          Object.entries(data.cardOrder).forEach(([pageId, ids]) => {
+            const page = document.getElementById(pageId);
+            if (!page) return;
+            ids.forEach(cid => {
+              const card = document.querySelector(`.hud-card[data-card-id="\${cid}"]`);
+              if (card) page.appendChild(card);
+            });
+          });
+        }
+        if (data.equippedAvatarName) equippedAvatarName = data.equippedAvatarName;
+        if (data.equippedSpriteUrl) {
+          equippedSpriteUrl = data.equippedSpriteUrl;
+          document.getElementById('charSpriteWrap').innerHTML = `<img src="equippedSpriteUrl" alt="{equippedAvatarName}" />`;
+          document.getElementById('charName').textContent = `🐰 \({equippedAvatarName} // MONITOR`; } if (data.cateyeItems) cateyeItems = data.cateyeItems; if (data.notes) notes = data.notes; } catch (e) {} }  function exportArchitectureJson() { const blob = new Blob([localStorage.getItem(ARCH_KEY) \vert{}\vert{} '{}'], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'burningxbunny_505_architecture.json'; a.click(); }  // ===== CAT CLIPPER & NOTES ===== function clipSelectionToNote() { const sel = window.getSelection().toString().trim() \vert{}\vert{} document.getElementById('charDialogue').textContent; const ed = document.getElementById('noteEditor'); ed.value += (ed.value ? '\n' : '') + `[🐱 CLIP] \){sel}`;
+      saveCurrentNote();
+      goToPage(3);
+    }
+
+    function saveCurrentNote() {
+      const val = document.getElementById('noteEditor').value.trim();
+      if (!val) return;
+      notes.unshift({ text: val, time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) });
+      renderNotes();
+      saveFullArchitecture();
+    }
+
+    function renderNotes() {
+      document.getElementById('savedNotesList').innerHTML = notes.map(n => `
+        <div style="background:rgba(255,255,255,0.05); border:1px solid var(--glass-border); border-radius:10px; padding:7px; font-size:0.72rem;">
+          <strong style="color:var(--accent-secondary);">\${
+Use code with caution.
+n.time} · ${n.text}
+
+`).join('');
+}
+function runRealityCheck() {
+basePlaces = Math.max(10, Number(document.getElementById('rcRooms').value) || 300);
+baseRate = Math.max(0.01, Number(document.getElementById('rcKwhPrice').value) || 0.15);
+updateSimulation(document.getElementById('scenarioSlider').value);
+saveFullArchitecture();
+}
+// ===== BOOT SEQUENCE =====
+loadFullArchitecture();
+updateSimulation(0);
+renderCateyeGrid();
+renderNotes();
+syncAllRepos();  
+
+
+```
