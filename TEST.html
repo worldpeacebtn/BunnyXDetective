@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>worldpeacebtn // One-Pager Dummy (React + HTML)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <style>
+    input, select, button { font-size: 16px; }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen antialiased">
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useMemo } = React;
+
+    // Dummy / mock repository & file data for instant GitHub one-pager preview
+    const DUMMY_REPOS = [
+      {
+        name: "42",
+        description: "Dummy 42 archive & experimental HTML one-pagers",
+        default_branch: "main",
+        html_url: "https://github.com/worldpeacebtn/42",
+        vercel_url: "https://worldpeacebtn-42.vercel.app",
+        files: [
+          "42/0.html",
+          "42/1.html",
+          "42/index.html",
+          "vercel.json",
+          "api/ping.js",
+          "README.md"
+        ]
+      },
+      {
+        name: "Peace-Orb",
+        description: "Dummy interactive orb & visual playground",
+        default_branch: "main",
+        html_url: "https://github.com/worldpeacebtn/Peace-Orb",
+        vercel_url: "https://peace-orb.vercel.app",
+        files: [
+          "index.html",
+          "orb-hud.html",
+          "src/App.jsx",
+          "package.json"
+        ]
+      },
+      {
+        name: "StPauliWE",
+        description: "Dummy urban / cyberfunk web prototype",
+        default_branch: "main",
+        html_url: "https://github.com/worldpeacebtn/StPauliWE",
+        vercel_url: null,
+        files: [
+          "index.html",
+          "street-map.html",
+          "assets/sticker.png"
+        ]
+      }
+    ];
+
+    function extractBeforeHtml(files = []) {
+      return files
+        .filter((f) => f.toLowerCase().endsWith(".html"))
+        .map((f) => ({
+          path: f,
+          slug: (f.split("/").pop() || "").replace(/\.html$/i, "")
+        }));
+    }
+
+    function isVercelOrAppFile(path = "") {
+      return /^(vercel\.json|next\.config\.|api\/|pages\/|src\/app\/|app\/)/i.test(path);
+    }
+
+    function GitHubOnePagerDummy() {
+      const [username, setUsername] = useState("worldpeacebtn");
+      const [repos, setRepos] = useState(DUMMY_REPOS);
+      const [selectedRepoName, setSelectedRepoName] = useState(DUMMY_REPOS[0].name);
+      const [sourceMode, setSourceMode] = useState("DUMMY"); // "DUMMY" | "LIVE"
+      const [status, setStatus] = useState("Dummy data loaded. Ready for GitHub one-pager.");
+      const [loading, setLoading] = useState(false);
+
+      const selectedRepo = useMemo(
+        () => repos.find((r) => r.name === selectedRepoName) || repos[0] || null,
+        [repos, selectedRepoName]
+      );
+
+      const htmlSlugs = useMemo(
+        () => (selectedRepo ? extractBeforeHtml(selectedRepo.files) : []),
+        [selectedRepo]
+      );
+
+      const vercelAppFiles = useMemo(
+        () => (selectedRepo ? selectedRepo.files.filter(isVercelOrAppFile) : []),
+        [selectedRepo]
+      );
+
+      function loadDummy() {
+        setSourceMode("DUMMY");
+        setRepos(DUMMY_REPOS);
+        setSelectedRepoName(DUMMY_REPOS[0].name);
+        setStatus("Switched back to built-in dummy repos & .html / Vercel files.");
+      }
+
+      async function fetchLiveGitHub() {
+        setLoading(true);
+        setStatus(`Fetching repos & trees for ${username}...`);
+        try {
+          const rRes = await fetch(
+            `https://api.github.com/users/${encodeURIComponent(username)}/repos?per_page=30&sort=updated`
+          );
+          if (!rRes.ok) throw new Error(`Repos HTTP ${rRes.status}`);
+          const rawRepos = await rRes.json();
+
+          const enriched = await Promise.all(
+            rawRepos.map(async (repo) => {
+              const branch = repo.default_branch || "main";
+              let files = [];
+              try {
+                const tRes = await fetch(
+                  `https://api.github.com/repos/${encodeURIComponent(username)}/${encodeURIComponent(repo.name)}/git/trees/${encodeURIComponent(branch)}?recursive=1`
+                );
+                if (tRes.ok) {
+                  const tJson = await tRes.json();
+                  files = (tJson.tree || []).filter((i) => i.type === "blob").map((i) => i.path);
+                }
+              } catch (_) {}
+
+              return {
+                name: repo.name,
+                description: repo.description || "GitHub repository",
+                default_branch: branch,
+                html_url: repo.html_url,
+                vercel_url: repo.homepage || null,
+                files
+              };
+            })
+          );
+
+          setSourceMode("LIVE");
+          setRepos(enriched);
+          if (enriched[0]) setSelectedRepoName(enriched[0].name);
+          setStatus(`Loaded ${enriched.length} live repos for ${username}.`);
+        } catch (err) {
+          setStatus(`Live fetch failed (${err.message}). Keeping current data.`);
+        } finally {
+          setLoading(false);
+        }
+      }
+
+      return (
+        <div className="max-w-4xl mx-auto px-4 py-8 space-y-6">
+          {/* Header */}
+          <header className="rounded-2xl border border-orange-500/30 bg-slate-900/80 p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <div>
+              <div className="text-xs font-bold uppercase tracking-wider text-orange-400">
+                GitHub One-Pager • React + HTML Dummy
+              </div>
+              <h1 className="text-2xl font-bold text-white mt-1">
+                {username} Repo &amp; <code className="text-cyan-300">*.html</code> / Vercel Viewer
+              </h1>
+              <p className="text-sm text-slate-300 mt-1">
+                Starter one-pager with dummy data, names before <code className="text-amber-300">.html</code>, and Vercel/app route stubs.
+              </p>
+            </div>
+            <span className="self-start sm:self-center px-3 py-1 rounded-full text-xs font-bold bg-orange-500/20 text-orange-300 border border-orange-400/40">
+              MODE: {sourceMode}
+            </span>
+          </header>
+
+          {/* Controls */}
+          <section className="rounded-2xl border border-white/10 bg-slate-900/60 p-4 flex flex-wrap items-center gap-3">
+            <input
+              type="text"
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
+              placeholder="GitHub username"
+              className="flex-1 min-w-[180px] px-3 py-2 rounded-xl bg-slate-950 border border-white/15 text-white"
+            />
+            <button
+              onClick={loadDummy}
+              className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-orange-200 font-semibold cursor-pointer"
+            >
+              Use Dummy Data
+            </button>
+            <button
+              onClick={fetchLiveGitHub}
+              disabled={loading}
+              className="px-4 py-2 rounded-xl bg-orange-500 hover:bg-orange-400 text-slate-950 font-bold cursor-pointer disabled:opacity-50"
+            >
+              {loading ? "Fetching..." : "Fetch Live GitHub"}
+            </button>
+          </section>
+
+          <div className="text-xs text-cyan-300">{status}</div>
+
+          {/* Main Grid: Repos on left, Details + Before .html + Vercel on right */}
+          <main className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="rounded-2xl border border-white/10 bg-slate-900/60 p-4 space-y-2">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-orange-300">
+                Repositories ({repos.length})
+              </h2>
+              <div className="space-y-2">
+                {repos.map((repo) => {
+                  const active = selectedRepo && repo.name === selectedRepo.name;
+                  return (
+                    <button
+                      key={repo.name}
+                      onClick={() => setSelectedRepoName(repo.name)}
+                      className={`w-full text-left p-3 rounded-xl border transition cursor-pointer ${
+                        active
+                          ? "bg-orange-500/20 border-orange-400 text-white"
+                          : "bg-slate-950/60 border-white/10 text-slate-300 hover:border-white/25"
+                      }`}
+                    >
+                      <div className="font-bold text-sm">{repo.name}</div>
+                      <div className="text-xs text-slate-400 truncate">{repo.description}</div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="md:col-span-2 rounded-2xl border border-white/10 bg-slate-900/60 p-4 space-y-4">
+              {selectedRepo ? (
+                <>
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3">
+                    <div>
+                      <h2 className="text-lg font-bold text-white">{selectedRepo.name}</h2>
+                      <p className="text-xs text-slate-400">{selectedRepo.description}</p>
+                    </div>
+                    <div className="flex gap-2 text-xs">
+                      <a
+                        href={selectedRepo.html_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 text-cyan-300 font-semibold"
+                      >
+                        GitHub Repo
+                      </a>
+                      {selectedRepo.vercel_url && (
+                        <a
+                          href={selectedRepo.vercel_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="px-3 py-1.5 rounded-lg bg-purple-500/20 hover:bg-purple-500/30 text-purple-200 font-semibold"
+                        >
+                          Vercel / App Link
+                        </a>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Names before .html */}
+                  <div className="space-y-2">
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-amber-300">
+                      Names Before .html ({htmlSlugs.length})
+                    </h3>
+                    {htmlSlugs.length ? (
+                      <div className="flex flex-wrap gap-2">
+                        {htmlSlugs.map((item) => (
+                          <span
+                            key={item.path}
+                            className="px-3 py-1.5 rounded-xl bg-slate-950 border border-amber-400/30 text-xs"
+                          >
+                            <strong className="text-amber-300">{item.slug}</strong>{" "}
+                            <span className="text-slate-400">({item.path})</span>
+                          </span>
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="text-xs text-slate-400">No .html files in dummy/fetched tree.</p>
+                    )}
+                  </div>
+
+                  {/* Vercel / App files */}
+                  <div className="space-y-2">
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-cyan-300">
+                      Vercel / App Route Files ({vercelAppFiles.length})
+                    </h3>
+                    {vercelAppFiles.length ? (
+                      <ul className="space-y-1 text-xs font-mono text-slate-200 bg-slate-950/80 p-3 rounded-xl border border-white/10">
+                        {vercelAppFiles.map((f) => (
+                          <li key={f}>• {f}</li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="text-xs text-slate-400">No vercel.json / api / app / pages files matched.</p>
+                    )}
+                  </div>
+
+                  {/* All files */}
+                  <div className="space-y-2">
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-slate-300">
+                      All Files in Tree ({selectedRepo.files.length})
+                    </h3>
+                    <div className="max-h-40 overflow-y-auto text-xs font-mono text-slate-300 bg-slate-950/80 p-3 rounded-xl border border-white/10 space-y-1">
+                      {selectedRepo.files.length ? (
+                        selectedRepo.files.map((f) => <div key={f}>{f}</div>)
+                      ) : (
+                        <div className="text-slate-500">No files listed yet.</div>
+                      )}
+                    </div>
+                  </div>
+                </>
+              ) : (
+                <p className="text-xs text-slate-400">Select a repository.</p>
+              )}
+            </div>
+          </main>
+
+          <footer className="text-center text-xs text-slate-500 pt-2">
+            Single-file GitHub one-pager dummy • React + Tailwind + HTML
+          </footer>
+        </div>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(<GitHubOnePagerDummy />);
+  </script>
+</body>
+</html>
