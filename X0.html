@@ -1,0 +1,2060 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Sogen Upcycle Studio — Transcribe, Holo-Cut & Remix</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & Space Grotesk -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <!-- Three.js & GLTFLoader / GLTFExporter for 3D .glb support -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/exporters/GLTFExporter.js"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            display: ['Space Grotesk', 'sans-serif'],
+          },
+          colors: {
+            void: '#07080d',
+            panel: '#10131e',
+            neonCyan: '#00f5d4',
+            neonPink: '#ff2a85',
+            neonViolet: '#9b5de5',
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    /* Custom Glassmorphism & Neon Scrollbars */
+    body {
+      background-color: #07080d;
+      color: #f1f5f9;
+      font-family: 'Inter', sans-serif;
+      overflow-x: hidden;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .glass-panel {
+      background: rgba(16, 19, 30, 0.78);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+    }
+
+    .neon-glow-cyan {
+      box-shadow: 0 0 20px rgba(0, 245, 212, 0.25);
+    }
+
+    .neon-glow-pink {
+      box-shadow: 0 0 20px rgba(255, 42, 133, 0.25);
+    }
+
+    /* Custom subtle scrollbars */
+    ::-webkit-scrollbar {
+      width: 5px;
+      height: 5px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(255, 255, 255, 0.02);
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.16);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(0, 245, 212, 0.45);
+    }
+
+    /* Range slider styling */
+    input[type="range"] {
+      -webkit-appearance: none;
+      background: rgba(255, 255, 255, 0.14);
+      height: 6px;
+      border-radius: 999px;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: var(--key-color, #00f5d4);
+      cursor: pointer;
+      box-shadow: 0 0 12px var(--key-color, #00f5d4);
+      border: 2px solid #07080d;
+    }
+
+    /* Rainbow Key-Color Slider at Top */
+    #rainbowHueSlider {
+      background: linear-gradient(90deg, #ff2a85 0%, #ff9e00 18%, #ffee00 34%, #00f5d4 52%, #00bbf9 68%, #9b5de5 84%, #ff2a85 100%);
+      height: 8px;
+    }
+    #rainbowHueSlider::-webkit-slider-thumb {
+      width: 22px;
+      height: 22px;
+      background: #ffffff;
+      border: 3px solid #07080d;
+      box-shadow: 0 0 14px var(--key-color, #00f5d4);
+    }
+
+    /* Gamified Thumb Dock Pill Buttons */
+    .thumb-btn {
+      transition: transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s ease, border-color 0.2s ease;
+    }
+    .thumb-btn:active {
+      transform: scale(0.9) translateY(1px);
+    }
+    .thumb-btn.active-dock {
+      border-color: var(--key-color, #00f5d4);
+      box-shadow: 0 0 16px color-mix(in srgb, var(--key-color, #00f5d4) 40%, transparent);
+      background: rgba(255, 255, 255, 0.12);
+    }
+  </style>
+</head>
+<body class="h-[100dvh] w-screen overflow-hidden flex flex-col bg-void text-slate-100 selection:bg-neonCyan/30 selection:text-neonCyan" style="--key-color: #00f5d4; --key-hue: 172;">
+
+  <!-- Non-Blocking Micro Status Pill (Top-Center, never covers canvas) -->
+  <div id="toastContainer" class="fixed top-14 left-1/2 -translate-x-1/2 z-50 flex flex-col items-center gap-1.5 pointer-events-none w-auto max-w-[90vw]"></div>
+
+  <!-- TOP BAR: Compact Brand + Rainbow Key-Color Slider + Live Transcript Ticker -->
+  <header class="z-30 glass-panel border-b border-white/10 px-3 py-2 flex flex-col gap-1.5 shrink-0">
+    <div class="flex items-center justify-between gap-2">
+      <!-- Brand + Combo XP Badge -->
+      <div class="flex items-center gap-2 shrink-0">
+        <div class="w-7 h-7 rounded-lg flex items-center justify-center font-display font-bold text-void text-sm shadow-md" style="background: var(--key-color);">∞</div>
+        <span class="font-display font-bold text-xs tracking-wider text-white">SOGEN</span>
+        <span id="xpComboBadge" class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-white/10 border border-white/15 text-neonCyan">LVL 1 • 0 XP</span>
+      </div>
+
+      <!-- Rainbow Key-Color Slider (Thumb-accessible on top) -->
+      <div class="flex-1 max-w-xs flex items-center gap-2 px-2">
+        <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 hidden sm:inline">Key</span>
+        <input id="rainbowHueSlider" type="range" min="0" max="360" value="172" class="w-full cursor-pointer" title="Rainbow Key & Neon Accent Color" />
+        <span id="keyColorSwatch" class="w-4 h-4 rounded-full shrink-0 border border-white/40" style="background: #00f5d4; box-shadow: 0 0 8px #00f5d4;"></span>
+      </div>
+
+      <!-- Quick Play & Transcribe Uploaded Media -->
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button id="btnTranscribeMedia" class="thumb-btn px-2.5 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-[11px] font-semibold text-white flex items-center gap-1" title="Transcribe Uploaded Audio/Video">
+          <i data-lucide="audio-waveform" class="w-3.5 h-3.5" style="color: var(--key-color);"></i>
+          <span class="hidden sm:inline">Auto-Sync</span>
+        </button>
+        <button id="btnPlayPause" class="thumb-btn w-8 h-8 rounded-xl text-void flex items-center justify-center font-bold shadow-md" style="background: var(--key-color);">
+          <i id="playIcon" data-lucide="play" class="w-4 h-4 fill-current"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- Live Transcript & Input Ticker Bar -->
+    <div class="flex items-center gap-2 bg-black/55 border border-white/10 rounded-xl px-2.5 py-1 text-[11px]">
+      <span id="livePulseDot" class="w-2 h-2 rounded-full bg-slate-500 shrink-0"></span>
+      <span class="text-[10px] uppercase tracking-wider font-bold text-slate-400 shrink-0">LIVE INPUT:</span>
+      <div id="liveTranscriptTicker" class="flex-1 truncate font-mono text-slate-200">
+        Tap Mic for live voice or Auto-Sync to transcribe uploaded MP4/M4A...
+      </div>
+      <span id="timeCompactDisplay" class="font-mono text-[10px] text-slate-400 shrink-0">00:00 / 00:16</span>
+    </div>
+  </header>
+
+  <!-- MAIN STAGE AREA: Full Visibility Canvas + Left/Right Ergonomic Thumb Docks -->
+  <main class="relative flex-1 w-full flex items-center justify-center overflow-hidden bg-void select-none">
+
+    <!-- LEFT THUMB DOCK (Ergonomic Side Arc for Left Thumb) -->
+    <nav class="absolute left-2 top-1/2 -translate-y-1/2 z-30 flex flex-col gap-2.5">
+      <label class="thumb-btn cursor-pointer w-12 h-12 rounded-2xl glass-panel border border-white/15 flex flex-col items-center justify-center gap-0.5 shadow-lg" title="Upload Base Video/Audio">
+        <i data-lucide="film" class="w-4 h-4" style="color: var(--key-color);"></i>
+        <span class="text-[9px] font-bold text-slate-200">Media</span>
+        <input id="baseMediaInput" type="file" accept="audio/*,video/*,.mov,.mp4,.m4a,.mp3,.wav,.webm" class="hidden" />
+      </label>
+
+      <button id="btnRecordMic" class="thumb-btn w-12 h-12 rounded-2xl glass-panel border border-white/15 flex flex-col items-center justify-center gap-0.5 shadow-lg" title="Live Mic Transcribe">
+        <i data-lucide="mic" class="w-4 h-4 text-rose-400"></i>
+        <span id="micLabel" class="text-[9px] font-bold text-slate-200">Live</span>
+      </button>
+
+      <button data-drawer="lyrics" class="dock-trigger thumb-btn w-12 h-12 rounded-2xl glass-panel border border-white/15 flex flex-col items-center justify-center gap-0.5 shadow-lg" title="Edit Lyrics & Writings">
+        <i data-lucide="type" class="w-4 h-4" style="color: var(--key-color);"></i>
+        <span class="text-[9px] font-bold text-slate-200">Text</span>
+      </button>
+
+      <button data-drawer="search" class="dock-trigger thumb-btn w-12 h-12 rounded-2xl glass-panel border border-white/15 flex flex-col items-center justify-center gap-0.5 shadow-lg" title="Lupe Search & Jump">
+        <i data-lucide="search" class="w-4 h-4 text-amber-300"></i>
+        <span class="text-[9px] font-bold text-slate-200">Lupe</span>
+      </button>
+    </nav>
+
+    <!-- CENTER INTERACTIVE STAGE (Always visible & touch-editable!) -->
+    <div id="stageContainer" class="relative h-[94%] max-w-[82vw] sm:max-w-[70vw] rounded-2xl overflow-hidden bg-black border border-white/15 shadow-2xl flex items-center justify-center touch-none" style="aspect-ratio: 9 / 16;">
+      <canvas id="compositorCanvas" class="w-full h-full block"></canvas>
+      <canvas id="threeCanvas" class="hidden"></canvas>
+
+      <!-- Direct On-Stage Inline Text Editor (Appears right over lyric when double-tapped) -->
+      <div id="inlineStageEditor" class="hidden absolute left-3 right-3 bottom-[20%] z-30 glass-panel rounded-xl p-2 border border-white/25 flex items-center gap-1.5 shadow-2xl">
+        <input id="inlineLyricInput" type="text" class="flex-1 bg-black/70 border border-white/15 rounded-lg px-2.5 py-1.5 text-xs font-bold text-white focus:outline-none" placeholder="Edit lyric or writing..." />
+        <button id="inlineLyricDone" class="px-3 py-1.5 rounded-lg text-void text-xs font-extrabold" style="background: var(--key-color);">OK</button>
+      </div>
+
+      <!-- Sandboxed HTML / Text Scan Preview Pill -->
+      <div id="htmlOverlayBox" class="hidden absolute top-3 left-3 right-3 z-20 rounded-xl glass-panel p-2 text-xs border border-white/20 shadow-lg">
+        <div class="flex items-center justify-between pb-1 mb-1 border-b border-white/10">
+          <span class="text-[9px] uppercase tracking-wider font-bold" style="color: var(--key-color);">Scanned HTML / Text Layer</span>
+          <div class="flex items-center gap-1.5">
+            <button id="btnInjectHtmlText" class="px-2 py-0.5 rounded bg-white/10 hover:bg-white/20 text-[10px] font-semibold text-white">+ To Lyrics</button>
+            <button id="closeHtmlWidget" class="text-slate-400 hover:text-white text-xs px-1">✕</button>
+          </div>
+        </div>
+        <iframe id="htmlSandboxFrame" sandbox="allow-same-origin" class="w-full h-16 rounded bg-black/50 border-0"></iframe>
+      </div>
+
+      <!-- Compact Timeline Bar at Bottom of Canvas -->
+      <div class="absolute bottom-2 left-2.5 right-2.5 z-20 flex items-center gap-2 bg-black/55 backdrop-blur-md px-2.5 py-1 rounded-xl border border-white/10">
+        <input id="timelineScrubber" type="range" min="0" max="100" step="0.1" value="0" class="w-full" />
+      </div>
+    </div>
+
+    <!-- RIGHT THUMB DOCK (Ergonomic Side Arc for Right Thumb) -->
+    <nav class="absolute right-2 top-1/2 -translate-y-1/2 z-30 flex flex-col gap-2.5">
+      <button data-drawer="stickers" class="dock-trigger thumb-btn w-12 h-12 rounded-2xl glass-panel border border-white/15 flex flex-col items-center justify-center gap-0.5 shadow-lg" title="Stickers, HEVC Black-Cutout & 3D">
+        <i data-lucide="sticker" class="w-4 h-4" style="color: var(--key-color);"></i>
+        <span class="text-[9px] font-bold text-slate-200">Stickers</span>
+      </button>
+
+      <button data-drawer="shaders" class="dock-trigger thumb-btn w-12 h-12 rounded-2xl glass-panel border border-white/15 flex flex-col items-center justify-center gap-0.5 shadow-lg" title="Holo Cutout & Neon Grid">
+        <i data-lucide="sparkles" class="w-4 h-4 text-fuchsia-400"></i>
+        <span class="text-[9px] font-bold text-slate-200">Holo FX</span>
+      </button>
+
+      <button data-drawer="cards" class="dock-trigger thumb-btn w-12 h-12 rounded-2xl glass-panel border border-white/15 flex flex-col items-center justify-center gap-0.5 shadow-lg" title="Saved Cards & File Data">
+        <i data-lucide="layers" class="w-4 h-4 text-sky-400"></i>
+        <span class="text-[9px] font-bold text-slate-200">Cards</span>
+      </button>
+
+      <button data-drawer="export" class="dock-trigger thumb-btn w-12 h-12 rounded-2xl border border-white/25 flex flex-col items-center justify-center gap-0.5 shadow-lg text-void" style="background: var(--key-color);" title="Quick Export & Download">
+        <i data-lucide="download" class="w-4 h-4"></i>
+        <span class="text-[9px] font-extrabold">Save</span>
+      </button>
+    </nav>
+
+    <!-- BOTTOM 1/3 THUMB DRAWER (Max 34vh — Never blocks the upper 2/3 of the canvas!) -->
+    <section id="bottomThumbDrawer" class="hidden fixed bottom-0 left-0 right-0 h-[34dvh] max-h-[34dvh] z-40 glass-panel border-t border-white/20 rounded-t-3xl px-4 pt-2.5 pb-3 flex flex-col gap-2 shadow-[0_-10px_40px_rgba(0,0,0,0.85)] transition-transform duration-200">
+      <!-- Drawer Handle & Header -->
+      <div class="flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full" style="background: var(--key-color);"></span>
+          <h2 id="drawerTitle" class="font-display font-bold text-xs uppercase tracking-wider text-white">Stage Control</h2>
+        </div>
+        <button id="btnCloseDrawer" class="thumb-btn px-2.5 py-1 rounded-xl bg-white/10 hover:bg-white/20 text-[11px] font-bold text-slate-200">
+          Hide ▼
+        </button>
+      </div>
+
+      <!-- Drawer Scrollable Body -->
+      <div class="flex-1 overflow-y-auto pr-1">
+
+        <!-- 1. LYRICS, WRITINGS & LIVE TRANSCRIPT DRAWER -->
+        <div id="drawer-lyrics" class="drawer-panel hidden flex flex-col gap-2">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <select id="lyricStyleSelect" class="bg-void border border-white/15 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-white">
+              <option value="pop-neon">IRL Pop Neon</option>
+              <option value="holo-glass">Holo Glass Pill</option>
+              <option value="kinetic-bold">Kinetic Brutal</option>
+              <option value="karaoke-glow">Karaoke Sweep</option>
+            </select>
+            <button id="btnAddLyricLine" class="thumb-btn px-3 py-1.5 rounded-xl text-void text-xs font-extrabold" style="background: var(--key-color);">
+              + Add Writing
+            </button>
+            <input id="brandSignatureInput" type="text" value="SOGEN // UPCYCLED ∞" class="flex-1 min-w-[140px] bg-void/80 border border-white/10 rounded-xl px-2.5 py-1.5 text-[11px] font-mono text-slate-200" placeholder="Brand signature..." />
+          </div>
+          <div id="lyricListContainer" class="flex flex-col gap-1.5"></div>
+        </div>
+
+        <!-- 2. LUPE SEARCH & JUMP + FILE TEXT SCANNER DRAWER -->
+        <div id="drawer-search" class="drawer-panel hidden flex flex-col gap-2">
+          <div class="flex items-center gap-2">
+            <div class="relative flex-1">
+              <i data-lucide="search" class="w-3.5 h-3.5 text-amber-300 absolute left-3 top-1/2 -translate-y-1/2"></i>
+              <input id="lupeSearchInput" type="text" placeholder="Lupe: Search lyrics, stickers, or scanned HTML/TXT text..." class="w-full bg-void border border-amber-300/40 rounded-xl pl-8 pr-3 py-2 text-xs text-white focus:outline-none" />
+            </div>
+            <label class="thumb-btn cursor-pointer px-3 py-2 rounded-xl bg-amber-400/20 border border-amber-400/40 text-amber-200 text-xs font-bold shrink-0">
+              Scan File Text
+              <input id="scanTextFileInput" type="file" accept=".html,.htm,.txt,.srt,.vtt,.json,.md" class="hidden" />
+            </label>
+          </div>
+          <div id="lupeResultsList" class="flex flex-col gap-1.5 text-xs">
+            <div class="text-slate-400 text-[11px]">Type any word above to jump the timeline directly to that lyric or scanned file line.</div>
+          </div>
+        </div>
+
+        <!-- 3. STICKERS, iPHONE HEVC BLACK-CUTOUT & 3D .GLB DRAWER -->
+        <div id="drawer-stickers" class="drawer-panel hidden flex flex-col gap-2">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <label class="thumb-btn cursor-pointer px-3 py-1.5 rounded-xl text-void text-xs font-extrabold flex items-center gap-1" style="background: var(--key-color);">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+              <span>Upload Sticker / HEVC / GLB / HTML</span>
+              <input id="stickerFileInput" type="file" accept=".png,.jpg,.jpeg,.webp,.gif,.mp4,.mov,.webm,.glb,.html,.htm,.txt" class="hidden" />
+            </label>
+            <button data-preset-sticker="HOLO 🔥" class="preset-sticker-btn thumb-btn px-2.5 py-1.5 rounded-xl bg-white/10 text-xs font-bold">HOLO 🔥</button>
+            <button data-preset-sticker="IRL ◉" class="preset-sticker-btn thumb-btn px-2.5 py-1.5 rounded-xl bg-white/10 text-xs font-bold">IRL ◉</button>
+            <button id="btnAddDemoGlb" class="thumb-btn px-2.5 py-1.5 rounded-xl bg-fuchsia-500/20 border border-fuchsia-400/40 text-fuchsia-200 text-xs font-bold">+ 3D .GLB</button>
+          </div>
+          <div id="stickerLayersList" class="flex flex-col gap-1.5"></div>
+        </div>
+
+        <!-- 4. HOLO CUTOUT & NEON GRID SHADERS DRAWER (Low-Energy Efficient Controls) -->
+        <div id="drawer-shaders" class="drawer-panel hidden flex flex-col gap-2.5 text-xs">
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+            <label class="p-2 rounded-xl bg-void/80 border border-white/10 flex items-center justify-between cursor-pointer">
+              <span>Neon Grid</span>
+              <input id="fxNeonGrid" type="checkbox" checked class="accent-neonCyan" />
+            </label>
+            <label class="p-2 rounded-xl bg-void/80 border border-white/10 flex items-center justify-between cursor-pointer">
+              <span>Shape Cutout</span>
+              <input id="fxCutoutOutline" type="checkbox" checked class="accent-neonPink" />
+            </label>
+            <label class="p-2 rounded-xl bg-void/80 border border-white/10 flex items-center justify-between cursor-pointer">
+              <span>Holo Shift</span>
+              <input id="fxHoloShift" type="checkbox" checked class="accent-neonViolet" />
+            </label>
+            <label class="p-2 rounded-xl bg-void/80 border border-white/10 flex items-center justify-between cursor-pointer">
+              <span>Eco 30FPS</span>
+              <input id="fxEcoMode" type="checkbox" class="accent-emerald-400" />
+            </label>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <select id="cutoutFilterSelect" class="bg-void border border-white/15 rounded-xl px-2.5 py-1.5 text-xs text-white">
+              <option value="key-neon">Subject: Key Color Edge</option>
+              <option value="holo-rim">Subject: Holo Prism Rim</option>
+              <option value="thermal-aura">Subject: Thermal Plasma</option>
+              <option value="clean-outline">Subject: Pure White Outline</option>
+            </select>
+            <select id="bgFilterSelect" class="bg-void border border-white/15 rounded-xl px-2.5 py-1.5 text-xs text-white">
+              <option value="synth-void">BG: Synthwave Grid</option>
+              <option value="noir-matrix">BG: Noir Matrix</option>
+              <option value="vapor-dusk">BG: Vapor Dusk</option>
+            </select>
+          </div>
+          <div class="flex items-center gap-3">
+            <span class="text-[11px] text-slate-400 shrink-0">Cutout Edge:</span>
+            <input id="edgeThresholdSlider" type="range" min="15" max="120" value="42" class="flex-1" />
+            <span class="text-[11px] text-slate-400 shrink-0">Holo:</span>
+            <input id="holoAmountSlider" type="range" min="0" max="100" value="65" class="flex-1" />
+          </div>
+        </div>
+
+        <!-- 5. USER CARDS & FILE DATA INSPECTOR DRAWER -->
+        <div id="drawer-cards" class="drawer-panel hidden flex flex-col gap-2">
+          <div class="flex items-center justify-between gap-2 bg-void/80 border border-white/10 rounded-xl px-3 py-1.5 text-[11px]">
+            <span id="fileMetadataSummary" class="text-slate-300 truncate">Active: Demo Synth • 9:16 • 0 Files</span>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <select id="aspectRatioSelect" class="bg-panel border border-white/15 rounded-lg px-2 py-0.5 text-[11px] text-white">
+                <option value="9:16">9:16</option>
+                <option value="16:9">16:9</option>
+                <option value="1:1">1:1</option>
+              </select>
+              <button id="btnSaveCard" class="thumb-btn px-2.5 py-1 rounded-lg text-void font-bold text-[11px]" style="background: var(--key-color);">+ Save Card</button>
+            </div>
+          </div>
+          <div id="cardsGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+        </div>
+
+        <!-- 6. QUICK EXPORT DRAWER (Decision Buttons in Bottom 1/3 — Zero Fullscreen Modal!) -->
+        <div id="drawer-export" class="drawer-panel hidden flex flex-col gap-2 text-xs">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <label class="flex items-center gap-1.5 text-slate-300">
+              <input id="toggleSignature" type="checkbox" checked class="accent-neonCyan" />
+              <span>Embed Signature (<span id="exportSigPreview" class="font-mono text-neonCyan">SOGEN // UPCYCLED ∞</span>)</span>
+            </label>
+            <span id="exportStatusBadge" class="text-[11px] font-mono text-neonCyan">Ready</span>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-5 gap-1.5">
+            <button data-export-fmt="webm" class="quick-export-btn thumb-btn p-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 font-bold text-white">WebM Video</button>
+            <button data-export-fmt="mp4" class="quick-export-btn thumb-btn p-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 font-bold text-white">MP4 Video</button>
+            <button data-export-fmt="glb" class="quick-export-btn thumb-btn p-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 font-bold text-fuchsia-300">3D .GLB</button>
+            <button data-export-fmt="txt" class="quick-export-btn thumb-btn p-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 font-bold text-amber-300">Lyrics .TXT</button>
+            <button data-export-fmt="json" class="quick-export-btn thumb-btn p-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 font-bold text-sky-300">Card .JSON</button>
+          </div>
+        </div>
+
+      </div>
+    </section>
+  </main>
+
+  <!-- Hidden Media Elements for Video/HEVC Source & Stickers -->
+  <video id="baseVideoEl" crossOrigin="anonymous" playsinline loop muted class="hidden"></video>
+  <audio id="baseAudioEl" crossOrigin="anonymous" loop class="hidden"></audio>
+
+  <script>
+    /**
+     * SOGEN UPCYCLE STUDIO — MOBILE GAMIFIED EDITION
+     * - Ergonomic Left/Right Thumb Docks + Bottom 1/3 Drawer (Canvas stays 100% visible!)
+     * - Top Rainbow Key-Color Slider dynamically shifts neon outlines, lyrics, and UI glow
+     * - Direct On-Stage Touch Drag, Pinch-Scale & Double-Tap Inline Text Editing
+     * - Live Mic Transcription + Uploaded MP4/M4A Audio-to-Text Transcription
+     * - Lupe Search & Jump + HTML/TXT Visible-Text Scanner
+     * - Automatic Black-Background Key/Cutout for iPhone HEVC/Video Stickers
+     * - Energy-Efficient Eco 30FPS Render Option
+     */
+
+    // ==========================================
+    // 1. APPLICATION STATE
+    // ==========================================
+    const state = {
+      isPlaying: false,
+      currentTime: 0,
+      duration: 16.0,
+      lastFrameTime: performance.now(),
+      mediaType: 'synth',
+      sourceName: 'Demo Synth + Neon Grid',
+      uploadedFilesMeta: [],
+      scannedTextEntries: [],
+      synthBeatEnabled: true,
+      beatEnergy: 0,
+      aspectRatio: '9:16',
+      brandSignature: 'SOGEN // UPCYCLED ∞',
+      showSignature: true,
+      xp: 0,
+
+      // Key Color controlled by Top Rainbow Slider
+      keyHue: 172,
+      keyColor: '#00f5d4',
+
+      // Editable Lyrics & Stage Writings
+      lyrics: [
+        { id: 'l1', start: 0.5, end: 3.8, text: 'STEP INTO THE NEON GRID ⚡' },
+        { id: 'l2', start: 4.0, end: 7.5, text: 'CUTTING SHAPES OUT OF THE NOISE' },
+        { id: 'l3', start: 7.8, end: 11.5, text: 'HOLO LAYERS POPPING IRL ✨' },
+        { id: 'l4', start: 11.8, end: 15.8, text: 'UPCYCLED SOUND • SOGEN STUDIO' }
+      ],
+      lyricStyle: 'pop-neon',
+
+      // Visual Shader & Cutout Filter Controls
+      fx: {
+        neonGrid: true,
+        cutoutOutline: true,
+        holoShift: true,
+        beatPulse: true,
+        ecoMode: false,
+        cutoutFilter: 'key-neon',
+        bgFilter: 'synth-void',
+        edgeThreshold: 42,
+        holoAmount: 0.65
+      },
+
+      // Multi-Format Stickers / Layers on Stage (with auto black-cutout option for HEVC/video)
+      stickers: [
+        {
+          id: 'stk_1',
+          type: 'badge',
+          name: 'IRL POP TAG',
+          text: 'HOLO 🔥',
+          x: 0.72,
+          y: 0.20,
+          scale: 1.0,
+          rotation: -0.06,
+          blendMode: 'source-over',
+          opacity: 0.96,
+          cutBlackBg: false
+        }
+      ],
+      selectedStickerId: 'stk_1',
+      cards: []
+    };
+
+    // ==========================================
+    // 2. DOM REFERENCES & GAMIFIED XP FEEDBACK
+    // ==========================================
+    const canvas = document.getElementById('compositorCanvas');
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    const offscreenCanvas = document.createElement('canvas');
+    const offCtx = offscreenCanvas.getContext('2d', { willReadFrequently: true });
+
+    // Dedicated buffer for keying out black backgrounds on iPhone HEVC/video stickers
+    const stickerKeyCanvas = document.createElement('canvas');
+    const stickerKeyCtx = stickerKeyCanvas.getContext('2d', { willReadFrequently: true });
+
+    const baseVideoEl = document.getElementById('baseVideoEl');
+    const baseAudioEl = document.getElementById('baseAudioEl');
+    const stageContainer = document.getElementById('stageContainer');
+
+    let audioCtx = null;
+    let analyser = null;
+    let freqData = null;
+    let mediaElementSourceConnected = false;
+    let synthInterval = null;
+    let destStreamNode = null;
+    let threeRenderer, threeScene, threeCamera, activeGlbMesh = null;
+
+    function awardXP(points, label) {
+      state.xp += points;
+      const lvl = Math.floor(state.xp / 100) + 1;
+      const badge = document.getElementById('xpComboBadge');
+      if (badge) badge.textContent = `LVL ${lvl} • ${state.xp} XP`;
+      if (label) showToast(`+${points} XP • ${label}`, 'success');
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      container.innerHTML = ''; // Keep max 1 micro-pill so canvas never gets cluttered
+      const el = document.createElement('div');
+      el.className = 'pointer-events-auto glass-panel border border-white/20 px-3 py-1 rounded-full text-[11px] font-semibold text-white shadow-lg flex items-center gap-2 transition-all';
+      el.innerHTML = `<span class="w-2 h-2 rounded-full shrink-0" style="background: ${type === 'warn' ? '#fbbf24' : state.keyColor};"></span><span class="truncate">${message}</span>`;
+      container.appendChild(el);
+      setTimeout(() => { if (el.parentNode) el.remove(); }, 2800);
+    }
+
+    // ==========================================
+    // 3. RAINBOW KEY-COLOR SLIDER ENGINE
+    // ==========================================
+    function hslToHex(h, s, l) {
+      l /= 100;
+      const a = s * Math.min(l, 1 - l) / 100;
+      const f = n => {
+        const k = (n + h / 30) % 12;
+        const color = l - a * Math.max(Math.min(k - 3, 9 - k, 1), -1);
+        return Math.round(255 * color).toString(16).padStart(2, '0');
+      };
+      return `#${f(0)}${f(8)}${f(4)}`;
+    }
+
+    function updateKeyColorFromHue(hue) {
+      state.keyHue = Number(hue);
+      state.keyColor = hslToHex(state.keyHue, 96, 54);
+      document.body.style.setProperty('--key-color', state.keyColor);
+      document.body.style.setProperty('--key-hue', state.keyHue);
+      const swatch = document.getElementById('keyColorSwatch');
+      if (swatch) {
+        swatch.style.background = state.keyColor;
+        swatch.style.boxShadow = `0 0 10px ${state.keyColor}`;
+      }
+      // Update active sticker badge color if selected
+      const sel = state.stickers.find(s => s.id === state.selectedStickerId);
+      if (sel && sel.type === 'badge') {
+        sel.customColor = state.keyColor;
+      }
+    }
+
+    document.getElementById('rainbowHueSlider').addEventListener('input', (e) => {
+      updateKeyColorFromHue(e.target.value);
+    });
+
+    // ==========================================
+    // 4. WEB AUDIO & SYNTH BEAT ENGINE
+    // ==========================================
+    function ensureAudioContext() {
+      if (!audioCtx) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new AudioContextClass();
+        analyser = audioCtx.createAnalyser();
+        analyser.fftSize = 128;
+        freqData = new Uint8Array(analyser.frequencyBinCount);
+        destStreamNode = audioCtx.createMediaStreamDestination();
+        analyser.connect(audioCtx.destination);
+        analyser.connect(destStreamNode);
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+    }
+
+    function triggerSynthPulse(step) {
+      if (!audioCtx || !state.isPlaying || !state.synthBeatEnabled || state.mediaType !== 'synth') return;
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+
+      if (step % 4 === 0) {
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(125, now);
+        osc.frequency.exponentialRampToValueAtTime(38, now + 0.18);
+        gain.gain.setValueAtTime(0.32, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+      } else {
+        const notes = [220, 261.63, 329.63, 392.0, 440, 523.25];
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(notes[step % notes.length], now);
+        gain.gain.setValueAtTime(0.08, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+      }
+
+      osc.connect(gain);
+      gain.connect(analyser);
+      osc.start(now);
+      osc.stop(now + 0.24);
+    }
+
+    let synthStep = 0;
+    function startSynthLoop() {
+      if (synthInterval) clearInterval(synthInterval);
+      synthInterval = setInterval(() => {
+        if (state.isPlaying && state.synthBeatEnabled && state.mediaType === 'synth') {
+          triggerSynthPulse(synthStep++);
+        }
+      }, 240);
+    }
+
+    // ==========================================
+    // 5. THREE.JS 3D .GLB ENGINE
+    // ==========================================
+    function initThreeEngine() {
+      const threeCanvas = document.getElementById('threeCanvas');
+      threeRenderer = new THREE.WebGLRenderer({ canvas: threeCanvas, alpha: true, antialias: true });
+      threeRenderer.setSize(280, 280);
+
+      threeScene = new THREE.Scene();
+      threeCamera = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
+      threeCamera.position.set(0, 0.4, 3.2);
+
+      threeScene.add(new THREE.AmbientLight(0xffffff, 0.9));
+      const dirLight1 = new THREE.DirectionalLight(0x00f5d4, 2.2);
+      dirLight1.position.set(2, 3, 4);
+      threeScene.add(dirLight1);
+
+      const dirLight2 = new THREE.DirectionalLight(0xff2a85, 2.0);
+      dirLight2.position.set(-3, -2, 2);
+      threeScene.add(dirLight2);
+    }
+
+    function createProceduralHoloCrystal() {
+      if (activeGlbMesh) threeScene.remove(activeGlbMesh);
+      const geo = new THREE.OctahedronGeometry(0.95, 1);
+      const mat = new THREE.MeshStandardMaterial({
+        color: 0x00f5d4,
+        emissive: 0x4a0e4e,
+        roughness: 0.18,
+        metalness: 0.85
+      });
+      activeGlbMesh = new THREE.Mesh(geo, mat);
+      const wireMesh = new THREE.Mesh(
+        new THREE.OctahedronGeometry(1.06, 1),
+        new THREE.MeshBasicMaterial({ color: 0xff2a85, wireframe: true })
+      );
+      activeGlbMesh.add(wireMesh);
+      threeScene.add(activeGlbMesh);
+    }
+
+    function add3DStickerLayer(name = '3D Holo Crystal (.glb)') {
+      if (!activeGlbMesh) createProceduralHoloCrystal();
+      const existing = state.stickers.find(s => s.type === 'glb');
+      if (existing) {
+        state.selectedStickerId = existing.id;
+        renderStickerLayersUI();
+        return;
+      }
+      const id = 'stk_3d_' + Date.now();
+      state.stickers.push({
+        id,
+        type: 'glb',
+        name,
+        x: 0.5,
+        y: 0.34,
+        scale: 1.15,
+        rotation: 0,
+        blendMode: 'lighter',
+        opacity: 0.95,
+        cutBlackBg: false
+      });
+      state.selectedStickerId = id;
+      renderStickerLayersUI();
+      awardXP(25, '3D .GLB Layered');
+    }
+
+    // ==========================================
+    // 6. LIVE MIC & UPLOADED MEDIA TRANSCRIBER
+    // ==========================================
+    let recognition = null;
+    let isTranscribing = false;
+
+    function toggleLiveTranscription(fromMediaAutoSync = false) {
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      const ticker = document.getElementById('liveTranscriptTicker');
+      const pulseDot = document.getElementById('livePulseDot');
+
+      if (!SpeechRecognition) {
+        showToast('Speech API unavailable here — tap Text to type or scan HTML/TXT.', 'warn');
+        return;
+      }
+
+      if (isTranscribing && recognition) {
+        recognition.stop();
+        return;
+      }
+
+      ensureAudioContext();
+      recognition = new SpeechRecognition();
+      recognition.continuous = true;
+      recognition.interimResults = true;
+      recognition.lang = navigator.language || 'en-US';
+
+      let segmentStart = state.currentTime;
+
+      recognition.onstart = () => {
+        isTranscribing = true;
+        segmentStart = state.currentTime;
+        pulseDot.className = 'w-2 h-2 rounded-full bg-rose-500 animate-ping shrink-0';
+        document.getElementById('micLabel').textContent = 'Stop';
+        ticker.textContent = fromMediaAutoSync
+          ? 'Listening to uploaded media audio stream...'
+          : 'Listening live — speak clearly...';
+      };
+
+      recognition.onresult = (event) => {
+        let interim = '';
+        let finalTranscript = '';
+        for (let i = event.resultIndex; i < event.results.length; ++i) {
+          if (event.results[i].isFinal) {
+            finalTranscript += event.results[i][0].transcript;
+          } else {
+            interim += event.results[i][0].transcript;
+          }
+        }
+        if (interim) {
+          ticker.textContent = '🎙️ ' + interim;
+        }
+        if (finalTranscript.trim()) {
+          const clean = finalTranscript.trim().toUpperCase();
+          ticker.textContent = '✓ ' + clean;
+          const nowT = state.currentTime;
+          const endT = Math.max(nowT + 2.4, segmentStart + 2.6);
+          state.lyrics.push({
+            id: 'l_' + Date.now(),
+            start: Number(segmentStart.toFixed(1)),
+            end: Number(endT.toFixed(1)),
+            text: clean
+          });
+          if (endT > state.duration) state.duration = Math.ceil(endT + 1);
+          segmentStart = endT;
+          renderLyricsEditor();
+          awardXP(15, 'Lyric Transcribed');
+        }
+      };
+
+      recognition.onerror = (err) => {
+        ticker.textContent = `Mic note (${err.error}) — use Text drawer or Scan File.`;
+      };
+
+      recognition.onend = () => {
+        isTranscribing = false;
+        pulseDot.className = 'w-2 h-2 rounded-full bg-slate-500 shrink-0';
+        document.getElementById('micLabel').textContent = 'Live';
+      };
+
+      recognition.start();
+    }
+
+    // Auto-Sync / Transcribe Uploaded MP4/M4A/WAV Media
+    document.getElementById('btnTranscribeMedia').onclick = () => {
+      if (state.mediaType === 'synth') {
+        showToast('Upload an MP4/M4A/MP3 first, or tap Live Mic!', 'warn');
+        return;
+      }
+      if (!state.isPlaying) togglePlayPause();
+      toggleLiveTranscription(true);
+      showToast('Playing uploaded media & transcribing live stream...', 'info');
+    };
+
+    // ==========================================
+    // 7. CANVAS RESIZING & MULTI-PASS SHADER STAGE
+    // ==========================================
+    function resizeStageCanvas() {
+      const ratios = {
+        '9:16': [540, 960],
+        '16:9': [960, 540],
+        '1:1': [720, 720]
+      };
+      const [w, h] = ratios[state.aspectRatio] || [540, 960];
+      canvas.width = w;
+      canvas.height = h;
+      stageContainer.style.aspectRatio = state.aspectRatio.replace(':', ' / ');
+
+      // Low-res edge cutout buffer for battery/CPU efficiency
+      offscreenCanvas.width = Math.floor(w * 0.32);
+      offscreenCanvas.height = Math.floor(h * 0.32);
+    }
+
+    function drawNeonGrid(w, h, t, energy) {
+      ctx.save();
+      const horizonY = h * 0.52;
+      const grad = ctx.createLinearGradient(0, 0, 0, h);
+      if (state.fx.bgFilter === 'vapor-dusk') {
+        grad.addColorStop(0, '#190a2e');
+        grad.addColorStop(0.52, '#4a154b');
+        grad.addColorStop(1, '#07080d');
+      } else if (state.fx.bgFilter === 'noir-matrix') {
+        grad.addColorStop(0, '#020806');
+        grad.addColorStop(0.52, '#06241c');
+        grad.addColorStop(1, '#010403');
+      } else {
+        grad.addColorStop(0, '#060712');
+        grad.addColorStop(0.52, '#130b2e');
+        grad.addColorStop(1, '#05060c');
+      }
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, w, h);
+
+      // Sun tinted with user's Rainbow Key Color
+      const sunRadius = Math.min(w, h) * (0.15 + energy * 0.04);
+      const sunGrad = ctx.createLinearGradient(0, horizonY - sunRadius * 1.6, 0, horizonY);
+      sunGrad.addColorStop(0, state.keyColor);
+      sunGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.globalAlpha = 0.72;
+      ctx.fillStyle = sunGrad;
+      ctx.beginPath();
+      ctx.arc(w * 0.5, horizonY - sunRadius * 0.35, sunRadius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+
+      ctx.strokeStyle = `hsla(${state.keyHue}, 90%, 58%, 0.42)`;
+      ctx.lineWidth = 1.4;
+
+      const numRays = 12;
+      for (let i = -numRays; i <= numRays; i++) {
+        const spread = i / numRays;
+        ctx.beginPath();
+        ctx.moveTo(w * 0.5 + spread * w * 0.08, horizonY);
+        ctx.lineTo(w * 0.5 + spread * w * 1.45, h);
+        ctx.stroke();
+      }
+
+      const speed = (t * 1.4) % 1;
+      for (let j = 0; j < 12; j++) {
+        const norm = (j + speed) / 12;
+        const y = horizonY + Math.pow(norm, 2.1) * (h - horizonY);
+        ctx.strokeStyle = `hsla(${(state.keyHue + 40) % 360}, 95%, 60%, ${0.15 + norm * 0.5})`;
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(w, y);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    function drawSceneAndCutoutOutlines(w, h, t, energy) {
+      const ow = offscreenCanvas.width;
+      const oh = offscreenCanvas.height;
+      offCtx.clearRect(0, 0, ow, oh);
+
+      if (state.mediaType === 'video' && baseVideoEl.readyState >= 2) {
+        const vw = baseVideoEl.videoWidth || ow;
+        const vh = baseVideoEl.videoHeight || oh;
+        const scale = Math.max(ow / vw, oh / vh);
+        const dw = vw * scale;
+        const dh = vh * scale;
+        offCtx.drawImage(baseVideoEl, (ow - dw) / 2, (oh - dh) / 2, dw, dh);
+      } else {
+        offCtx.fillStyle = '#000000';
+        offCtx.fillRect(0, 0, ow, oh);
+
+        const cx = ow * 0.5 + Math.sin(t * 1.6) * ow * 0.08;
+        const cy = oh * 0.48 + Math.cos(t * 2.2) * oh * 0.03;
+        const pulse = 1 + energy * 0.22;
+
+        offCtx.fillStyle = '#ffffff';
+        offCtx.beginPath();
+        offCtx.arc(cx, cy - oh * 0.13, ow * 0.11 * pulse, 0, Math.PI * 2);
+        offCtx.fill();
+
+        offCtx.beginPath();
+        offCtx.roundRect(cx - ow * 0.18 * pulse, cy - oh * 0.01, ow * 0.36 * pulse, oh * 0.28, 22);
+        offCtx.fill();
+
+        offCtx.strokeStyle = state.keyColor;
+        offCtx.lineWidth = 4;
+        offCtx.beginPath();
+        offCtx.arc(cx, cy, ow * 0.28 * pulse, t, t + Math.PI * 1.35);
+        offCtx.stroke();
+      }
+
+      if (state.mediaType === 'video' && baseVideoEl.readyState >= 2) {
+        ctx.save();
+        if (state.fx.bgFilter === 'noir-matrix') {
+          ctx.filter = 'grayscale(100%) contrast(140%) brightness(75%)';
+        } else if (state.fx.bgFilter === 'vapor-dusk') {
+          ctx.filter = `hue-rotate(${state.keyHue}deg) saturate(155%) brightness(85%)`;
+        } else {
+          ctx.filter = 'contrast(120%) saturate(130%) brightness(75%)';
+        }
+        const vw = baseVideoEl.videoWidth || w;
+        const vh = baseVideoEl.videoHeight || h;
+        const scale = Math.max(w / vw, h / vh);
+        const dw = vw * scale;
+        const dh = vh * scale;
+        ctx.globalAlpha = state.fx.neonGrid ? 0.65 : 0.96;
+        ctx.drawImage(baseVideoEl, (w - dw) / 2, (h - dh) / 2, dw, dh);
+        ctx.restore();
+      }
+
+      if (state.fx.cutoutOutline) {
+        const imgData = offCtx.getImageData(0, 0, ow, oh);
+        const data = imgData.data;
+        const edgeImg = offCtx.createImageData(ow, oh);
+        const out = edgeImg.data;
+        const thresh = state.fx.edgeThreshold;
+
+        // Parse active key color RGB for dynamic rainbow slider tinting
+        const hex = state.keyColor.replace('#', '');
+        let rCol = parseInt(hex.substring(0, 2), 16) || 0;
+        let gCol = parseInt(hex.substring(2, 4), 16) || 245;
+        let bCol = parseInt(hex.substring(4, 6), 16) || 212;
+
+        if (state.fx.cutoutFilter === 'thermal-aura') {
+          rCol = 255; gCol = 70; bCol = 140;
+        } else if (state.fx.cutoutFilter === 'clean-outline') {
+          rCol = 255; gCol = 255; bCol = 255;
+        }
+
+        for (let y = 1; y < oh - 1; y++) {
+          for (let x = 1; x < ow - 1; x++) {
+            const idx = (y * ow + x) * 4;
+            const luma = data[idx] * 0.3 + data[idx + 1] * 0.59 + data[idx + 2] * 0.11;
+            const lumaR = data[idx + 4] * 0.3 + data[idx + 5] * 0.59 + data[idx + 6] * 0.11;
+            const lumaD = data[idx + ow * 4] * 0.3 + data[idx + ow * 4 + 1] * 0.59 + data[idx + ow * 4 + 2] * 0.11;
+            const gradMag = Math.abs(luma - lumaR) + Math.abs(luma - lumaD);
+
+            if (gradMag > thresh) {
+              out[idx] = rCol;
+              out[idx + 1] = gCol;
+              out[idx + 2] = bCol;
+              out[idx + 3] = 245;
+            } else if (luma > 135 && state.mediaType !== 'video') {
+              out[idx] = rCol;
+              out[idx + 1] = gCol;
+              out[idx + 2] = bCol;
+              out[idx + 3] = 55;
+            }
+          }
+        }
+
+        offCtx.putImageData(edgeImg, 0, 0);
+
+        ctx.save();
+        ctx.globalCompositeOperation = 'screen';
+        const shift = state.fx.holoShift ? state.fx.holoAmount * 13 * (1 + energy) : 0;
+
+        if (shift > 0.5) {
+          ctx.globalAlpha = 0.6;
+          ctx.drawImage(offscreenCanvas, -shift, 0, w, h);
+          ctx.globalAlpha = 0.6;
+          ctx.drawImage(offscreenCanvas, shift, 0, w, h);
+        }
+
+        ctx.globalAlpha = 0.95;
+        ctx.shadowColor = state.keyColor;
+        ctx.shadowBlur = 14;
+        ctx.drawImage(offscreenCanvas, 0, 0, w, h);
+        ctx.restore();
+      }
+    }
+
+    // Automatic Black-Background Chroma/Luma Cutout for iPhone HEVC/Video Stickers
+    function getBlackCutoutVideoFrame(videoEl) {
+      const sw = 180;
+      const sh = Math.max(60, Math.round((videoEl.videoHeight / (videoEl.videoWidth || 1)) * sw) || 180);
+      if (stickerKeyCanvas.width !== sw || stickerKeyCanvas.height !== sh) {
+        stickerKeyCanvas.width = sw;
+        stickerKeyCanvas.height = sh;
+      }
+      stickerKeyCtx.drawImage(videoEl, 0, 0, sw, sh);
+      const frame = stickerKeyCtx.getImageData(0, 0, sw, sh);
+      const d = frame.data;
+      // Key out dark/black outer pixels smoothly so iPhone sticker exports become transparent
+      for (let i = 0; i < d.length; i += 4) {
+        const maxCh = Math.max(d[i], d[i + 1], d[i + 2]);
+        if (maxCh < 28) {
+          d[i + 3] = 0;
+        } else if (maxCh < 54) {
+          d[i + 3] = Math.round(((maxCh - 28) / 26) * 255);
+        }
+      }
+      stickerKeyCtx.putImageData(frame, 0, 0);
+      return stickerKeyCanvas;
+    }
+
+    function drawStickers(w, h, t) {
+      for (const stk of state.stickers) {
+        ctx.save();
+        const px = stk.x * w;
+        const py = stk.y * h;
+        ctx.translate(px, py);
+        ctx.rotate(stk.rotation || 0);
+        ctx.scale(stk.scale, stk.scale);
+        ctx.globalAlpha = stk.opacity ?? 1;
+        ctx.globalCompositeOperation = stk.blendMode || 'source-over';
+
+        if (stk.type === 'image' && stk.element) {
+          const iw = 180;
+          const ih = (stk.element.naturalHeight / (stk.element.naturalWidth || 1)) * iw || 180;
+          ctx.drawImage(stk.element, -iw / 2, -ih / 2, iw, ih);
+        } else if (stk.type === 'video' && stk.element && stk.element.readyState >= 2) {
+          const vw = 210;
+          const vh = (stk.element.videoHeight / (stk.element.videoWidth || 1)) * vw || 210;
+          if (stk.cutBlackBg) {
+            const keyed = getBlackCutoutVideoFrame(stk.element);
+            ctx.drawImage(keyed, -vw / 2, -vh / 2, vw, vh);
+          } else {
+            ctx.drawImage(stk.element, -vw / 2, -vh / 2, vw, vh);
+          }
+        } else if (stk.type === 'glb' && threeRenderer && activeGlbMesh) {
+          activeGlbMesh.rotation.y = t * 1.4;
+          activeGlbMesh.rotation.x = Math.sin(t * 0.9) * 0.35;
+          threeRenderer.render(threeScene, threeCamera);
+          ctx.drawImage(threeRenderer.domElement, -130, -130, 260, 260);
+        } else if (stk.type === 'badge') {
+          ctx.font = '800 22px "Space Grotesk", sans-serif';
+          const metrics = ctx.measureText(stk.text);
+          const boxW = metrics.width + 36;
+          const boxH = 44;
+
+          ctx.fillStyle = stk.customColor || state.keyColor;
+          ctx.shadowColor = stk.customColor || state.keyColor;
+          ctx.shadowBlur = 14;
+          ctx.beginPath();
+          ctx.roundRect(-boxW / 2, -boxH / 2, boxW, boxH, 14);
+          ctx.fill();
+
+          ctx.shadowBlur = 0;
+          ctx.fillStyle = '#07080d';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(stk.text, 0, 1);
+        }
+
+        if (stk.id === state.selectedStickerId) {
+          ctx.globalCompositeOperation = 'source-over';
+          ctx.strokeStyle = state.keyColor;
+          ctx.setLineDash([5, 5]);
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(-92, -52, 184, 104);
+        }
+
+        ctx.restore();
+      }
+    }
+
+    function drawSyncedLyrics(w, h, t, energy) {
+      const activeCue = state.lyrics.find(l => t >= l.start && t <= l.end);
+      if (!activeCue) return;
+
+      const elapsed = t - activeCue.start;
+      const cueDuration = Math.max(0.2, activeCue.end - activeCue.start);
+      const progress = Math.min(1, elapsed / cueDuration);
+
+      const popIn = elapsed < 0.22
+        ? 0.65 + 0.42 * Math.sin((elapsed / 0.22) * (Math.PI * 0.65))
+        : 1.0 + (state.fx.beatPulse ? energy * 0.08 : 0);
+
+      ctx.save();
+      ctx.translate(w * 0.5, h * 0.72);
+      ctx.scale(popIn, popIn);
+
+      const maxTextWidth = w * 0.84;
+      const fontSize = Math.max(24, Math.floor(w * 0.058));
+      ctx.font = `800 ${fontSize}px "Space Grotesk", "Inter", sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+
+      const words = activeCue.text.split(' ');
+      const lines = [];
+      let currentLine = '';
+      for (const word of words) {
+        const testLine = currentLine ? currentLine + ' ' + word : word;
+        if (ctx.measureText(testLine).width > maxTextWidth && currentLine) {
+          lines.push(currentLine);
+          currentLine = word;
+        } else {
+          currentLine = testLine;
+        }
+      }
+      if (currentLine) lines.push(currentLine);
+
+      const lineHeight = fontSize * 1.24;
+      const totalH = lines.length * lineHeight;
+
+      if (state.lyricStyle === 'holo-glass') {
+        const pillW = maxTextWidth + 28;
+        const pillH = totalH + 26;
+        ctx.fillStyle = 'rgba(12, 16, 28, 0.8)';
+        ctx.strokeStyle = state.keyColor;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(-pillW / 2, -pillH / 2, pillW, pillH, 20);
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      lines.forEach((line, idx) => {
+        const yOffset = (idx - (lines.length - 1) / 2) * lineHeight;
+
+        if (state.lyricStyle === 'pop-neon') {
+          ctx.fillStyle = 'rgba(255, 42, 133, 0.85)';
+          ctx.fillText(line, -3, yOffset + 2);
+          ctx.fillStyle = state.keyColor;
+          ctx.fillText(line, 3, yOffset - 2);
+          ctx.fillStyle = '#ffffff';
+          ctx.shadowColor = state.keyColor;
+          ctx.shadowBlur = 14;
+          ctx.fillText(line, 0, yOffset);
+        } else if (state.lyricStyle === 'kinetic-bold') {
+          ctx.lineWidth = 7;
+          ctx.strokeStyle = '#07080d';
+          ctx.strokeText(line, 0, yOffset);
+          ctx.fillStyle = idx % 2 === 0 ? state.keyColor : '#ffffff';
+          ctx.fillText(line, 0, yOffset);
+        } else if (state.lyricStyle === 'karaoke-glow') {
+          ctx.fillStyle = 'rgba(255,255,255,0.32)';
+          ctx.fillText(line, 0, yOffset);
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(-maxTextWidth / 2, yOffset - lineHeight / 2, maxTextWidth * progress, lineHeight);
+          ctx.clip();
+          ctx.fillStyle = state.keyColor;
+          ctx.shadowColor = state.keyColor;
+          ctx.shadowBlur = 12;
+          ctx.fillText(line, 0, yOffset);
+          ctx.restore();
+        } else {
+          ctx.fillStyle = '#ffffff';
+          ctx.fillText(line, 0, yOffset);
+        }
+      });
+
+      ctx.restore();
+    }
+
+    function drawBrandSignature(w, h) {
+      if (!state.showSignature || !state.brandSignature.trim()) return;
+      ctx.save();
+      const pad = 16;
+      ctx.font = '700 12px "Space Grotesk", monospace';
+      const text = state.brandSignature.trim();
+      const tw = ctx.measureText(text).width;
+
+      ctx.fillStyle = 'rgba(7, 8, 13, 0.68)';
+      ctx.strokeStyle = state.keyColor;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.roundRect(w - tw - pad - 16, h - 54, tw + 16, 24, 8);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = state.keyColor;
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, w - pad - 8, h - 42);
+      ctx.restore();
+    }
+
+    let lastRenderedFrameMs = 0;
+    function renderLoop(now) {
+      requestAnimationFrame(renderLoop);
+
+      // Energy-Efficient 30FPS Eco Throttling when enabled
+      if (state.fx.ecoMode && now - lastRenderedFrameMs < 33) {
+        return;
+      }
+      lastRenderedFrameMs = now;
+
+      const dt = (now - state.lastFrameTime) / 1000;
+      state.lastFrameTime = now;
+
+      if (state.isPlaying) {
+        if (state.mediaType === 'video' && !baseVideoEl.paused) {
+          state.currentTime = baseVideoEl.currentTime;
+          state.duration = baseVideoEl.duration || state.duration;
+        } else if (state.mediaType === 'audio' && !baseAudioEl.paused) {
+          state.currentTime = baseAudioEl.currentTime;
+          state.duration = baseAudioEl.duration || state.duration;
+        } else {
+          state.currentTime += dt;
+          if (state.currentTime >= state.duration) state.currentTime = 0;
+        }
+        updateTimeUI();
+      }
+
+      if (analyser && freqData && state.isPlaying) {
+        analyser.getByteFrequencyData(freqData);
+        let sum = 0;
+        for (let i = 0; i < 16; i++) sum += freqData[i];
+        state.beatEnergy = (sum / (16 * 255));
+      } else {
+        state.beatEnergy *= 0.88;
+      }
+
+      const w = canvas.width;
+      const h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+
+      if (state.fx.neonGrid) {
+        drawNeonGrid(w, h, state.currentTime, state.beatEnergy);
+      } else {
+        ctx.fillStyle = '#07080d';
+        ctx.fillRect(0, 0, w, h);
+      }
+
+      drawSceneAndCutoutOutlines(w, h, state.currentTime, state.beatEnergy);
+      drawStickers(w, h, state.currentTime);
+      drawSyncedLyrics(w, h, state.currentTime, state.beatEnergy);
+      drawBrandSignature(w, h);
+    }
+
+    // ==========================================
+    // 8. DIRECT ON-STAGE TOUCH, DRAG, PINCH & DOUBLE-TAP EDIT
+    // ==========================================
+    let isDraggingSticker = false;
+    let initialPinchDist = 0;
+    let initialStickerScale = 1;
+    let lastTapTime = 0;
+
+    function getPointerNormPos(e) {
+      const rect = canvas.getBoundingClientRect();
+      const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+      const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+      return {
+        x: Math.max(0.05, Math.min(0.95, (clientX - rect.left) / rect.width)),
+        y: Math.max(0.05, Math.min(0.95, (clientY - rect.top) / rect.height))
+      };
+    }
+
+    function openInlineStageTextEditor() {
+      let activeCue = state.lyrics.find(l => state.currentTime >= l.start && state.currentTime <= l.end);
+      if (!activeCue) {
+        const start = Number(state.currentTime.toFixed(1));
+        activeCue = {
+          id: 'l_' + Date.now(),
+          start,
+          end: Number((start + 3.0).toFixed(1)),
+          text: 'NEW STAGE WRITING ✨'
+        };
+        state.lyrics.push(activeCue);
+        renderLyricsEditor();
+      }
+      const box = document.getElementById('inlineStageEditor');
+      const input = document.getElementById('inlineLyricInput');
+      input.value = activeCue.text;
+      input.dataset.cueId = activeCue.id;
+      box.classList.remove('hidden');
+      input.focus();
+    }
+
+    document.getElementById('inlineLyricDone').onclick = () => {
+      const box = document.getElementById('inlineStageEditor');
+      const input = document.getElementById('inlineLyricInput');
+      const cue = state.lyrics.find(l => l.id === input.dataset.cueId);
+      if (cue && input.value.trim()) {
+        cue.text = input.value.trim();
+        renderLyricsEditor();
+        awardXP(10, 'Stage Text Updated');
+      }
+      box.classList.add('hidden');
+    };
+
+    function onStagePointerDown(e) {
+      // Pinch-to-scale gesture with 2 fingers on touchscreens
+      if (e.touches && e.touches.length === 2) {
+        const dx = e.touches[0].clientX - e.touches[1].clientX;
+        const dy = e.touches[0].clientY - e.touches[1].clientY;
+        initialPinchDist = Math.hypot(dx, dy);
+        const sel = state.stickers.find(s => s.id === state.selectedStickerId);
+        if (sel) initialStickerScale = sel.scale;
+        return;
+      }
+
+      const now = Date.now();
+      const pos = getPointerNormPos(e);
+
+      // Double-tap lower lyric region on stage to edit text directly in place!
+      if (now - lastTapTime < 300 && pos.y > 0.58) {
+        openInlineStageTextEditor();
+        lastTapTime = 0;
+        return;
+      }
+      lastTapTime = now;
+
+      if (state.stickers.length === 0) return;
+      let closest = null;
+      let minDist = 0.24;
+      for (const stk of state.stickers) {
+        const d = Math.hypot(stk.x - pos.x, stk.y - pos.y);
+        if (d < minDist) {
+          minDist = d;
+          closest = stk;
+        }
+      }
+      if (closest) {
+        state.selectedStickerId = closest.id;
+        isDraggingSticker = true;
+        renderStickerLayersUI();
+      }
+    }
+
+    function onStagePointerMove(e) {
+      if (e.touches && e.touches.length === 2 && initialPinchDist > 0) {
+        e.preventDefault();
+        const dx = e.touches[0].clientX - e.touches[1].clientX;
+        const dy = e.touches[0].clientY - e.touches[1].clientY;
+        const dist = Math.hypot(dx, dy);
+        const sel = state.stickers.find(s => s.id === state.selectedStickerId);
+        if (sel) {
+          sel.scale = Math.max(0.3, Math.min(2.8, initialStickerScale * (dist / initialPinchDist)));
+        }
+        return;
+      }
+
+      if (!isDraggingSticker) return;
+      e.preventDefault();
+      const pos = getPointerNormPos(e);
+      const stk = state.stickers.find(s => s.id === state.selectedStickerId);
+      if (stk) {
+        stk.x = pos.x;
+        stk.y = pos.y;
+      }
+    }
+
+    function onStagePointerUp() {
+      isDraggingSticker = false;
+      initialPinchDist = 0;
+    }
+
+    canvas.addEventListener('mousedown', onStagePointerDown);
+    window.addEventListener('mousemove', onStagePointerMove);
+    window.addEventListener('mouseup', onStagePointerUp);
+
+    canvas.addEventListener('touchstart', onStagePointerDown, { passive: false });
+    window.addEventListener('touchmove', onStagePointerMove, { passive: false });
+    window.addEventListener('touchend', onStagePointerUp);
+
+    // ==========================================
+    // 9. FILE UPLOADS, VISIBLE HTML TEXT SCANNER & LUPE SEARCH
+    // ==========================================
+    function recordUploadedFileMeta(file, role) {
+      const sizeKB = Math.max(1, Math.round(file.size / 1024));
+      state.uploadedFilesMeta.push({ name: file.name, sizeKB, type: file.type || role });
+      const summary = document.getElementById('fileMetadataSummary');
+      if (summary) {
+        summary.textContent = `${file.name} (${sizeKB} KB) • ${state.uploadedFilesMeta.length} file(s)`;
+      }
+    }
+
+    function extractVisibleTextFromHtml(htmlString) {
+      const doc = new DOMParser().parseFromString(htmlString, 'text/html');
+      doc.querySelectorAll('script, style, noscript, template').forEach(el => el.remove());
+      const raw = (doc.body && doc.body.innerText) ? doc.body.innerText : (doc.body ? doc.body.textContent : '');
+      return raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+    }
+
+    document.getElementById('baseMediaInput').addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      ensureAudioContext();
+      recordUploadedFileMeta(file, 'Base Media');
+
+      const url = URL.createObjectURL(file);
+      state.sourceName = file.name;
+
+      if (file.type.startsWith('video/') || /\.(mov|mp4|webm)$/i.test(file.name)) {
+        state.mediaType = 'video';
+        baseAudioEl.pause();
+        baseVideoEl.src = url;
+        baseVideoEl.muted = false;
+        baseVideoEl.onloadedmetadata = () => {
+          state.duration = baseVideoEl.duration || 16;
+          state.currentTime = 0;
+          updateTimeUI();
+          if (state.isPlaying) safePlayMedia(baseVideoEl);
+        };
+        if (!mediaElementSourceConnected) {
+          try {
+            const vidSrc = audioCtx.createMediaElementSource(baseVideoEl);
+            vidSrc.connect(analyser);
+            mediaElementSourceConnected = true;
+          } catch (_) {}
+        }
+        awardXP(20, `Loaded Video: ${file.name}`);
+      } else {
+        state.mediaType = 'audio';
+        baseVideoEl.pause();
+        baseAudioEl.src = url;
+        baseAudioEl.onloadedmetadata = () => {
+          state.duration = baseAudioEl.duration || 16;
+          state.currentTime = 0;
+          updateTimeUI();
+          if (state.isPlaying) safePlayMedia(baseAudioEl);
+        };
+        try {
+          const audSrc = audioCtx.createMediaElementSource(baseAudioEl);
+          audSrc.connect(analyser);
+        } catch (_) {}
+        awardXP(20, `Loaded Audio: ${file.name}`);
+      }
+    });
+
+    document.getElementById('stickerFileInput').addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      recordUploadedFileMeta(file, 'Sticker/Overlay');
+      const ext = file.name.split('.').pop().toLowerCase();
+      const id = 'stk_' + Date.now();
+
+      if (['png', 'jpg', 'jpeg', 'webp', 'gif'].includes(ext)) {
+        const img = new Image();
+        img.src = URL.createObjectURL(file);
+        img.onload = () => {
+          state.stickers.push({
+            id,
+            type: 'image',
+            name: file.name,
+            element: img,
+            x: 0.5,
+            y: 0.35,
+            scale: 1.0,
+            rotation: 0,
+            blendMode: 'source-over',
+            opacity: 1.0,
+            cutBlackBg: false
+          });
+          state.selectedStickerId = id;
+          renderStickerLayersUI();
+          awardXP(15, `Added ${file.name}`);
+        };
+      } else if (['mp4', 'mov', 'webm'].includes(ext)) {
+        // iPhone HEVC / Video Stickers: Auto-enable Black-Background Cutout so outside becomes transparent!
+        const vid = document.createElement('video');
+        vid.src = URL.createObjectURL(file);
+        vid.loop = true;
+        vid.muted = true;
+        vid.playsInline = true;
+        vid.onloadeddata = () => {
+          safePlayMedia(vid, true);
+          state.stickers.push({
+            id,
+            type: 'video',
+            name: file.name + ' (Auto-Cutout)',
+            element: vid,
+            x: 0.5,
+            y: 0.35,
+            scale: 1.0,
+            rotation: 0,
+            blendMode: 'source-over',
+            opacity: 1.0,
+            cutBlackBg: true
+          });
+          state.selectedStickerId = id;
+          renderStickerLayersUI();
+          awardXP(25, 'HEVC/Video Sticker Cutout Active!');
+        };
+      } else if (ext === 'glb') {
+        const buffer = await file.arrayBuffer();
+        const loader = new THREE.GLTFLoader();
+        loader.parse(buffer, '', (gltf) => {
+          if (activeGlbMesh) threeScene.remove(activeGlbMesh);
+          activeGlbMesh = gltf.scene;
+          const box = new THREE.Box3().setFromObject(activeGlbMesh);
+          const size = box.getSize(new THREE.Vector3()).length() || 1;
+          const center = box.getCenter(new THREE.Vector3());
+          activeGlbMesh.position.sub(center);
+          activeGlbMesh.scale.setScalar(1.8 / size);
+          threeScene.add(activeGlbMesh);
+          add3DStickerLayer(file.name);
+        }, () => add3DStickerLayer());
+      } else if (ext === 'html' || ext === 'htm') {
+        const htmlText = await file.text();
+        const visibleLines = extractVisibleTextFromHtml(htmlText);
+        state.scannedTextEntries = visibleLines.map((txt, idx) => ({
+          source: file.name,
+          text: txt,
+          time: Number(((idx / Math.max(1, visibleLines.length)) * state.duration).toFixed(1))
+        }));
+        const box = document.getElementById('htmlOverlayBox');
+        const frame = document.getElementById('htmlSandboxFrame');
+        frame.srcdoc = htmlText;
+        box.classList.remove('hidden');
+        awardXP(20, `Scanned ${visibleLines.length} visible lines from ${file.name}`);
+      } else if (ext === 'txt') {
+        const rawTxt = await file.text();
+        const lines = rawTxt.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+        if (lines.length > 0) {
+          const step = Math.max(2.2, state.duration / lines.length);
+          state.lyrics = lines.map((line, i) => ({
+            id: 'txt_' + i + '_' + Date.now(),
+            start: Number((i * step).toFixed(1)),
+            end: Number(((i + 1) * step - 0.1).toFixed(1)),
+            text: line.toUpperCase()
+          }));
+          renderLyricsEditor();
+          awardXP(20, `Imported ${lines.length} lines from ${file.name}`);
+        }
+      }
+      e.target.value = '';
+    });
+
+    // Inject Scanned HTML Visible Text directly into Synced Lyrics
+    document.getElementById('btnInjectHtmlText').onclick = () => {
+      if (state.scannedTextEntries.length === 0) {
+        showToast('No visible text lines found in HTML widget.', 'warn');
+        return;
+      }
+      const step = Math.max(2.0, state.duration / state.scannedTextEntries.length);
+      state.lyrics = state.scannedTextEntries.map((entry, idx) => ({
+        id: 'html_l_' + idx + '_' + Date.now(),
+        start: Number((idx * step).toFixed(1)),
+        end: Number(((idx + 1) * step - 0.1).toFixed(1)),
+        text: entry.text.toUpperCase()
+      }));
+      renderLyricsEditor();
+      awardXP(20, 'Blended HTML Text into Stage Lyrics');
+    };
+
+    // Dedicated File Text Scanner inside Lupe Search Drawer
+    document.getElementById('scanTextFileInput').addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      recordUploadedFileMeta(file, 'Scanned Document');
+      const content = await file.text();
+      const lines = /\.(html|htm)$/i.test(file.name)
+        ? extractVisibleTextFromHtml(content)
+        : content.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+
+      state.scannedTextEntries = lines.map((txt, idx) => ({
+        source: file.name,
+        text: txt,
+        time: Number(((idx / Math.max(1, lines.length)) * state.duration).toFixed(1))
+      }));
+      renderLupeSearchResults(document.getElementById('lupeSearchInput').value);
+      awardXP(15, `Scanned ${lines.length} visible lines from ${file.name}`);
+      e.target.value = '';
+    });
+
+    // Lupe Search & Jump Logic
+    function renderLupeSearchResults(query) {
+      const container = document.getElementById('lupeResultsList');
+      const q = (query || '').trim().toLowerCase();
+      container.innerHTML = '';
+
+      const matches = [];
+      state.lyrics.forEach(l => {
+        if (!q || l.text.toLowerCase().includes(q)) {
+          matches.push({ kind: 'Lyric', text: l.text, time: l.start });
+        }
+      });
+      state.scannedTextEntries.forEach(s => {
+        if (!q || s.text.toLowerCase().includes(q)) {
+          matches.push({ kind: s.source, text: s.text, time: s.time });
+        }
+      });
+
+      if (matches.length === 0) {
+        container.innerHTML = `<div class="text-slate-400 text-[11px]">No matching text found for "${query}".</div>`;
+        return;
+      }
+
+      matches.forEach(m => {
+        const btn = document.createElement('button');
+        btn.className = 'thumb-btn w-full text-left p-2 rounded-xl bg-void/90 border border-white/10 hover:border-amber-300/50 flex items-center justify-between gap-2';
+        btn.innerHTML = `
+          <span class="truncate text-white font-medium">${m.text}</span>
+          <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-amber-400/20 text-amber-200 shrink-0">${m.kind} @ ${m.time.toFixed(1)}s →</span>
+        `;
+        btn.onclick = () => {
+          state.currentTime = m.time;
+          if (state.mediaType === 'video') baseVideoEl.currentTime = m.time;
+          if (state.mediaType === 'audio') baseAudioEl.currentTime = m.time;
+          updateTimeUI();
+          // If it came from a scanned file and isn't in lyrics yet, pop it onto the stage immediately!
+          if (m.kind !== 'Lyric' && !state.lyrics.some(l => l.text === m.text.toUpperCase())) {
+            state.lyrics.push({
+              id: 'jump_' + Date.now(),
+              start: m.time,
+              end: Number((m.time + 3.0).toFixed(1)),
+              text: m.text.toUpperCase()
+            });
+            renderLyricsEditor();
+          }
+          showToast(`Jumped to ${m.time.toFixed(1)}s`, 'info');
+        };
+        container.appendChild(btn);
+      });
+    }
+
+    document.getElementById('lupeSearchInput').addEventListener('input', (e) => {
+      renderLupeSearchResults(e.target.value);
+    });
+
+    // ==========================================
+    // 10. UI RENDERERS (LYRICS, STICKERS, CARDS)
+    // ==========================================
+    function renderLyricsEditor() {
+      const container = document.getElementById('lyricListContainer');
+      container.innerHTML = '';
+
+      state.lyrics.forEach((cue, index) => {
+        const row = document.createElement('div');
+        row.className = 'p-2 rounded-xl bg-void/85 border border-white/10 flex items-center gap-1.5 text-xs';
+        row.innerHTML = `
+          <button class="jump-btn px-2 py-1 rounded-lg bg-white/10 text-white font-mono text-[10px]" title="Jump">▶ ${cue.start}s</button>
+          <input type="text" value="${cue.text.replace(/"/g, '&quot;')}" class="text-input flex-1 bg-panel border border-white/10 rounded-lg px-2 py-1 text-xs font-semibold text-white focus:outline-none" />
+          <button class="del-btn text-slate-400 hover:text-rose-400 px-1.5">✕</button>
+        `;
+
+        row.querySelector('.jump-btn').onclick = () => {
+          state.currentTime = cue.start;
+          if (state.mediaType === 'video') baseVideoEl.currentTime = cue.start;
+          if (state.mediaType === 'audio') baseAudioEl.currentTime = cue.start;
+          updateTimeUI();
+        };
+        row.querySelector('.text-input').oninput = (ev) => {
+          cue.text = ev.target.value;
+        };
+        row.querySelector('.del-btn').onclick = () => {
+          state.lyrics.splice(index, 1);
+          renderLyricsEditor();
+        };
+        container.appendChild(row);
+      });
+    }
+
+    function renderStickerLayersUI() {
+      const list = document.getElementById('stickerLayersList');
+      list.innerHTML = '';
+
+      if (state.stickers.length === 0) {
+        list.innerHTML = `<div class="text-center text-[11px] text-slate-500 py-2">No active stickers. Upload PNG, iPhone HEVC, or .GLB above.</div>`;
+        return;
+      }
+
+      state.stickers.forEach((stk, idx) => {
+        const isSelected = stk.id === state.selectedStickerId;
+        const item = document.createElement('div');
+        item.className = `p-2 rounded-xl border ${isSelected ? 'border-white/40 bg-white/10' : 'border-white/10 bg-void/80'} flex flex-wrap items-center justify-between gap-2 text-xs`;
+        item.innerHTML = `
+          <button class="select-stk font-semibold text-left truncate max-w-[130px] text-white">${stk.name}</button>
+          ${stk.type === 'video' ? `
+            <label class="flex items-center gap-1 text-[10px] text-emerald-300 cursor-pointer">
+              <input type="checkbox" class="cut-black-chk accent-emerald-400" ${stk.cutBlackBg ? 'checked' : ''} />
+              <span>Cut Black BG</span>
+            </label>
+          ` : ''}
+          <select class="blend-select bg-panel border border-white/15 rounded px-1.5 py-0.5 text-[10px] text-slate-200">
+            <option value="source-over" ${stk.blendMode === 'source-over' ? 'selected' : ''}>Normal</option>
+            <option value="screen" ${stk.blendMode === 'screen' ? 'selected' : ''}>Screen</option>
+            <option value="lighter" ${stk.blendMode === 'lighter' ? 'selected' : ''}>Neon Add</option>
+          </select>
+          <input type="range" min="0.3" max="2.5" step="0.05" value="${stk.scale}" class="scale-slider w-16" />
+          <button class="remove-stk text-slate-400 hover:text-rose-400 px-1">✕</button>
+        `;
+
+        item.querySelector('.select-stk').onclick = () => {
+          state.selectedStickerId = stk.id;
+          renderStickerLayersUI();
+        };
+        const cutChk = item.querySelector('.cut-black-chk');
+        if (cutChk) {
+          cutChk.onchange = (ev) => { stk.cutBlackBg = ev.target.checked; };
+        }
+        item.querySelector('.blend-select').onchange = (ev) => { stk.blendMode = ev.target.value; };
+        item.querySelector('.scale-slider').oninput = (ev) => { stk.scale = parseFloat(ev.target.value); };
+        item.querySelector('.remove-stk').onclick = () => {
+          state.stickers.splice(idx, 1);
+          renderStickerLayersUI();
+        };
+        list.appendChild(item);
+      });
+    }
+
+    function loadSavedCards() {
+      try {
+        const raw = localStorage.getItem('sogen_upcycle_cards_v1');
+        if (raw) {
+          state.cards = JSON.parse(raw);
+          return;
+        }
+      } catch (_) {}
+
+      state.cards = [
+        {
+          id: 'card_seed_1',
+          title: 'Cyberpunk Freestyle #01',
+          createdAt: '00:16',
+          cutoutFilter: 'key-neon',
+          bgFilter: 'synth-void',
+          lyricStyle: 'pop-neon',
+          linkedFunction: 'Holo Cutout →',
+          lyrics: [
+            { id: 's1', start: 0.5, end: 3.8, text: 'STEP INTO THE NEON GRID ⚡' },
+            { id: 's2', start: 4.0, end: 7.5, text: 'CUTTING SHAPES OUT OF THE NOISE' },
+            { id: 's3', start: 7.8, end: 11.5, text: 'HOLO LAYERS POPPING IRL ✨' },
+            { id: 's4', start: 11.8, end: 15.8, text: 'UPCYCLED SOUND • SOGEN STUDIO' }
+          ]
+        },
+        {
+          id: 'card_seed_2',
+          title: 'Midnight Vocal Hook',
+          createdAt: '00:12',
+          cutoutFilter: 'thermal-aura',
+          bgFilter: 'vapor-dusk',
+          lyricStyle: 'karaoke-glow',
+          linkedFunction: '3D Stage →',
+          lyrics: [
+            { id: 'v1', start: 0.4, end: 4.0, text: 'ECHOES IN THE MIDNIGHT RAIN 🌧️' },
+            { id: 'v2', start: 4.2, end: 8.2, text: 'OUTLINED IN CHROME & VIOLET' },
+            { id: 'v3', start: 8.4, end: 12.0, text: 'REMIX THE SIGNAL LIVE' }
+          ]
+        }
+      ];
+    }
+
+    function persistCards() {
+      try { localStorage.setItem('sogen_upcycle_cards_v1', JSON.stringify(state.cards)); } catch (_) {}
+    }
+
+    function renderUserCards() {
+      const grid = document.getElementById('cardsGrid');
+      grid.innerHTML = '';
+
+      state.cards.forEach((card) => {
+        const el = document.createElement('div');
+        el.className = 'p-2.5 rounded-xl bg-void/90 border border-white/10 flex items-center justify-between gap-2 text-xs';
+        el.innerHTML = `
+          <div class="min-w-0">
+            <div class="font-bold text-white truncate">${card.title}</div>
+            <div class="text-[10px] text-slate-400 truncate">${card.lyrics.map(l => l.text).join(' • ')}</div>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button class="load-card-btn px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white font-semibold text-[11px]">Load</button>
+            <button class="link-fn-btn px-2 py-1 rounded-lg text-void font-bold text-[11px]" style="background: var(--key-color);">${card.linkedFunction || '3D →'}</button>
+          </div>
+        `;
+
+        el.querySelector('.load-card-btn').onclick = () => {
+          state.lyrics = JSON.parse(JSON.stringify(card.lyrics));
+          state.fx.cutoutFilter = card.cutoutFilter || 'key-neon';
+          state.fx.bgFilter = card.bgFilter || 'synth-void';
+          state.lyricStyle = card.lyricStyle || 'pop-neon';
+          renderLyricsEditor();
+          awardXP(10, `Loaded ${card.title}`);
+        };
+
+        el.querySelector('.link-fn-btn').onclick = () => {
+          add3DStickerLayer();
+          openThumbDrawer('stickers');
+        };
+        grid.appendChild(el);
+      });
+    }
+
+    // ==========================================
+    // 11. NON-BLOCKING EXPORT & DOWNLOAD ENGINE
+    // ==========================================
+    function triggerBlobDownload(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => {
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      }, 200);
+    }
+
+    function runDirectExport(selectedFormat) {
+      const statusBadge = document.getElementById('exportStatusBadge');
+
+      if (selectedFormat === 'txt') {
+        const header = `# ${state.brandSignature}\n# Synced Lyrics Export\n\n`;
+        const body = state.lyrics.map(l => `[${l.start.toFixed(1)}s - ${l.end.toFixed(1)}s] ${l.text}`).join('\n');
+        triggerBlobDownload(new Blob([header + body], { type: 'text/plain;charset=utf-8' }), 'sogen-upcycled-lyrics.txt');
+        awardXP(30, 'Exported .TXT');
+        return;
+      }
+
+      if (selectedFormat === 'json') {
+        const bundle = {
+          signature: state.brandSignature,
+          exportedAt: new Date().toISOString(),
+          keyColor: state.keyColor,
+          aspectRatio: state.aspectRatio,
+          fx: state.fx,
+          lyrics: state.lyrics
+        };
+        triggerBlobDownload(new Blob([JSON.stringify(bundle, null, 2)], { type: 'application/json' }), 'sogen-upcycle-card.json');
+        awardXP(30, 'Exported .JSON');
+        return;
+      }
+
+      if (selectedFormat === 'glb') {
+        if (!activeGlbMesh) createProceduralHoloCrystal();
+        const exporter = new THREE.GLTFExporter();
+        exporter.parse(activeGlbMesh, (result) => {
+          triggerBlobDownload(new Blob([result], { type: 'model/gltf-binary' }), 'sogen-holo-asset.glb');
+          awardXP(35, 'Exported 3D .GLB');
+        }, { binary: true });
+        return;
+      }
+
+      // Live Canvas Video Export (WebM or MP4) while user continues watching the stage!
+      ensureAudioContext();
+      if (statusBadge) statusBadge.textContent = 'Recording stage...';
+
+      const canvasStream = canvas.captureStream(30);
+      if (destStreamNode && destStreamNode.stream) {
+        destStreamNode.stream.getAudioTracks().forEach(track => canvasStream.addTrack(track));
+      }
+
+      let mimeType = 'video/webm;codecs=vp9,opus';
+      let ext = 'webm';
+      if (selectedFormat === 'mp4' && MediaRecorder.isTypeSupported('video/mp4')) {
+        mimeType = 'video/mp4';
+        ext = 'mp4';
+      } else if (!MediaRecorder.isTypeSupported(mimeType)) {
+        mimeType = 'video/webm';
+      }
+
+      const chunks = [];
+      const recorder = new MediaRecorder(canvasStream, { mimeType, videoBitsPerSecond: 4200000 });
+      recorder.ondataavailable = (ev) => { if (ev.data.size > 0) chunks.push(ev.data); };
+      recorder.onstop = () => {
+        triggerBlobDownload(new Blob(chunks, { type: mimeType }), `sogen-upcycled.${ext}`);
+        if (statusBadge) statusBadge.textContent = 'Downloaded!';
+        awardXP(50, `Rendered .${ext.toUpperCase()}`);
+      };
+
+      const recordDurationMs = Math.min(state.duration, 16) * 1000;
+      state.currentTime = 0;
+      if (state.mediaType === 'video') baseVideoEl.currentTime = 0;
+      if (state.mediaType === 'audio') baseAudioEl.currentTime = 0;
+      if (!state.isPlaying) togglePlayPause();
+
+      recorder.start(200);
+      const startTime = performance.now();
+      const timer = setInterval(() => {
+        const pct = Math.min(100, Math.round(((performance.now() - startTime) / recordDurationMs) * 100));
+        if (statusBadge) statusBadge.textContent = `Rendering ${pct}%`;
+        if (pct >= 100) {
+          clearInterval(timer);
+          if (recorder.state === 'recording') recorder.stop();
+        }
+      }, 180);
+    }
+
+    // ==========================================
+    // 12. ERGONOMIC THUMB DRAWER & EVENT WIRING
+    // ==========================================
+    const drawerTitles = {
+      lyrics: 'Lyrics, Writings & Signature',
+      search: 'Lupe Search & File Text Scanner',
+      stickers: 'Stickers, iPhone HEVC Cutout & 3D',
+      shaders: 'Holo Cutout & Eco Shaders',
+      cards: 'User Cards & File Metadata',
+      export: 'Instant Web Download'
+    };
+
+    let activeDrawerKey = null;
+
+    function openThumbDrawer(key) {
+      const drawer = document.getElementById('bottomThumbDrawer');
+      if (activeDrawerKey === key && !drawer.classList.contains('hidden')) {
+        closeThumbDrawer();
+        return;
+      }
+      activeDrawerKey = key;
+      drawer.classList.remove('hidden');
+      document.getElementById('drawerTitle').textContent = drawerTitles[key] || 'Stage Control';
+
+      document.querySelectorAll('.drawer-panel').forEach(p => p.classList.add('hidden'));
+      const targetPanel = document.getElementById('drawer-' + key);
+      if (targetPanel) targetPanel.classList.remove('hidden');
+
+      document.querySelectorAll('.dock-trigger').forEach(btn => {
+        btn.classList.toggle('active-dock', btn.getAttribute('data-drawer') === key);
+      });
+
+      if (key === 'search') renderLupeSearchResults(document.getElementById('lupeSearchInput').value);
+    }
+
+    function closeThumbDrawer() {
+      activeDrawerKey = null;
+      document.getElementById('bottomThumbDrawer').classList.add('hidden');
+      document.querySelectorAll('.dock-trigger').forEach(btn => btn.classList.remove('active-dock'));
+    }
+
+    document.querySelectorAll('.dock-trigger').forEach(btn => {
+      btn.onclick = () => openThumbDrawer(btn.getAttribute('data-drawer'));
+    });
+    document.getElementById('btnCloseDrawer').onclick = closeThumbDrawer;
+
+    function formatShortTime(sec) {
+      const m = Math.floor(sec / 60);
+      const s = Math.floor(sec % 60);
+      return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    }
+
+    function updateTimeUI() {
+      const disp = document.getElementById('timeCompactDisplay');
+      if (disp) disp.textContent = `${formatShortTime(state.currentTime)} / ${formatShortTime(state.duration)}`;
+      const scrubber = document.getElementById('timelineScrubber');
+      if (scrubber) scrubber.value = state.duration > 0 ? (state.currentTime / state.duration) * 100 : 0;
+    }
+
+    function safePlayMedia(mediaEl, isSticker = false) {
+      if (!mediaEl) return;
+      const playPromise = mediaEl.play();
+      if (playPromise !== undefined) {
+        playPromise.catch((err) => {
+          if (err && err.name === 'NotAllowedError') {
+            if (isSticker) {
+              mediaEl.muted = true;
+              mediaEl.play().catch(() => {});
+            } else {
+              state.isPlaying = false;
+              const icon = document.getElementById('playIcon');
+              if (icon) {
+                icon.setAttribute('data-lucide', 'play');
+                lucide.createIcons();
+              }
+              showToast('Tap Play to start audio/video playback.', 'info');
+            }
+          }
+        });
+      }
+    }
+
+    function togglePlayPause() {
+      ensureAudioContext();
+      state.isPlaying = !state.isPlaying;
+      const icon = document.getElementById('playIcon');
+      if (state.isPlaying) {
+        icon.setAttribute('data-lucide', 'pause');
+        if (state.mediaType === 'video') safePlayMedia(baseVideoEl);
+        if (state.mediaType === 'audio') safePlayMedia(baseAudioEl);
+      } else {
+        icon.setAttribute('data-lucide', 'play');
+        baseVideoEl.pause();
+        baseAudioEl.pause();
+      }
+      lucide.createIcons();
+    }
+
+    document.getElementById('btnPlayPause').onclick = togglePlayPause;
+    document.getElementById('btnRecordMic').onclick = () => toggleLiveTranscription(false);
+
+    document.getElementById('timelineScrubber').oninput = (e) => {
+      const pct = parseFloat(e.target.value) / 100;
+      state.currentTime = pct * state.duration;
+      if (state.mediaType === 'video') baseVideoEl.currentTime = state.currentTime;
+      if (state.mediaType === 'audio') baseAudioEl.currentTime = state.currentTime;
+      updateTimeUI();
+    };
+
+    document.getElementById('aspectRatioSelect').onchange = (e) => {
+      state.aspectRatio = e.target.value;
+      resizeStageCanvas();
+    };
+
+    document.getElementById('toggleSignature').onchange = (e) => { state.showSignature = e.target.checked; };
+    document.getElementById('brandSignatureInput').oninput = (e) => {
+      state.brandSignature = e.target.value;
+      document.getElementById('exportSigPreview').textContent = state.brandSignature;
+    };
+
+    document.getElementById('lyricStyleSelect').onchange = (e) => { state.lyricStyle = e.target.value; };
+    document.getElementById('btnAddLyricLine').onclick = () => {
+      const start = Number(state.currentTime.toFixed(1));
+      state.lyrics.push({
+        id: 'l_' + Date.now(),
+        start,
+        end: Number((start + 3.0).toFixed(1)),
+        text: 'NEW WRITING ON STAGE ✨'
+      });
+      renderLyricsEditor();
+      awardXP(10, 'Added Stage Writing');
+    };
+
+    document.getElementById('fxNeonGrid').onchange = (e) => { state.fx.neonGrid = e.target.checked; };
+    document.getElementById('fxCutoutOutline').onchange = (e) => { state.fx.cutoutOutline = e.target.checked; };
+    document.getElementById('fxHoloShift').onchange = (e) => { state.fx.holoShift = e.target.checked; };
+    document.getElementById('fxEcoMode').onchange = (e) => {
+      state.fx.ecoMode = e.target.checked;
+      showToast(state.fx.ecoMode ? 'Eco 30FPS Mode ON (Battery Saver)' : 'Smooth 60FPS Mode ON', 'info');
+    };
+    document.getElementById('cutoutFilterSelect').onchange = (e) => { state.fx.cutoutFilter = e.target.value; };
+    document.getElementById('bgFilterSelect').onchange = (e) => { state.fx.bgFilter = e.target.value; };
+    document.getElementById('edgeThresholdSlider').oninput = (e) => { state.fx.edgeThreshold = parseInt(e.target.value, 10); };
+    document.getElementById('holoAmountSlider').oninput = (e) => { state.fx.holoAmount = parseInt(e.target.value, 10) / 100; };
+
+    document.querySelectorAll('.preset-sticker-btn').forEach(btn => {
+      btn.onclick = () => {
+        const label = btn.getAttribute('data-preset-sticker');
+        const id = 'stk_' + Date.now();
+        state.stickers.push({
+          id,
+          type: 'badge',
+          name: label,
+          text: label,
+          customColor: state.keyColor,
+          x: 0.35 + Math.random() * 0.3,
+          y: 0.22 + Math.random() * 0.25,
+          scale: 1.0,
+          rotation: (Math.random() - 0.5) * 0.2,
+          blendMode: 'source-over',
+          opacity: 0.96,
+          cutBlackBg: false
+        });
+        state.selectedStickerId = id;
+        renderStickerLayersUI();
+        awardXP(10, `Dropped ${label}`);
+      };
+    });
+
+    document.getElementById('btnAddDemoGlb').onclick = () => add3DStickerLayer();
+    document.getElementById('closeHtmlWidget').onclick = () => document.getElementById('htmlOverlayBox').classList.add('hidden');
+
+    document.getElementById('btnSaveCard').onclick = () => {
+      const cardTitle = state.sourceName.replace(/\.[^/.]+$/, '') + ' #' + (state.cards.length + 1);
+      state.cards.unshift({
+        id: 'card_' + Date.now(),
+        title: cardTitle,
+        createdAt: formatShortTime(state.duration),
+        cutoutFilter: state.fx.cutoutFilter,
+        bgFilter: state.fx.bgFilter,
+        lyricStyle: state.lyricStyle,
+        linkedFunction: '3D Stage →',
+        lyrics: JSON.parse(JSON.stringify(state.lyrics))
+      });
+      persistCards();
+      renderUserCards();
+      awardXP(25, `Saved Card: ${cardTitle}`);
+    };
+
+    document.querySelectorAll('.quick-export-btn').forEach(btn => {
+      btn.onclick = () => runDirectExport(btn.getAttribute('data-export-fmt'));
+    });
+
+    // Window Onload Bootstrap
+    window.onload = () => {
+      lucide.createIcons();
+      initThreeEngine();
+      resizeStageCanvas();
+      loadSavedCards();
+      renderLyricsEditor();
+      renderStickerLayersUI();
+      renderUserCards();
+      updateTimeUI();
+      startSynthLoop();
+      requestAnimationFrame(renderLoop);
+    };
+  </script>
+</body>
+</html>
