@@ -1,0 +1,1700 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>PROTOTYPE_C0D3_RED_Q // St. PauliWE & Dove Network HUD</title>
+  <style>
+    :root {
+      --bg-oled: #050508;
+      --glass: rgba(12, 10, 20, 0.78);
+      --glass-border: rgba(255, 255, 255, 0.14);
+      --cyan: #00f3ff;
+      --magenta: #ff007f;
+      --orange: #ff7b00;
+      --crimson: #ff1e42;
+      --violet: #b026ff;
+      --emerald: #00ff88;
+      --orb-color: #ff1e42;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg-oled);
+      color: #f4f4f8;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      touch-action: none;
+    }
+
+    /* 16px input rule to prevent iOS Safari auto-zoom */
+    input, select, textarea {
+      font-size: 16px !important;
+      font-family: inherit;
+    }
+
+    #ar-video {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      z-index: 0;
+      display: none;
+      filter: contrast(1.08) saturate(1.15) brightness(0.78);
+    }
+
+    #world-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      cursor: grab;
+    }
+    #world-canvas:active { cursor: grabbing; }
+
+    /* Top Horizon Signal & Compass Bar */
+    #horizon-bar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 64px;
+      z-index: 20;
+      background: linear-gradient(180deg, rgba(5,5,10,0.92) 0%, rgba(5,5,10,0.45) 80%, transparent 100%);
+      border-bottom: 1px solid rgba(255, 30, 66, 0.25);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 6px 12px 4px;
+      pointer-events: none;
+    }
+
+    .horizon-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      letter-spacing: 0.06em;
+    }
+
+    .badge-pill {
+      background: rgba(15, 12, 26, 0.85);
+      border: 1px solid var(--glass-border);
+      padding: 3px 8px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      backdrop-filter: blur(8px);
+    }
+
+    .pulse-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--orange);
+      box-shadow: 0 0 8px var(--orange);
+      animation: pulse 1.4s infinite alternate;
+    }
+    @keyframes pulse { from { opacity: 0.45; transform: scale(0.85); } to { opacity: 1; transform: scale(1.2); } }
+
+    #compass-canvas {
+      width: 100%;
+      height: 24px;
+    }
+
+    /* Top Sensor & Mode Pill Bar */
+    #sensor-controls {
+      position: fixed;
+      top: 70px;
+      left: 12px;
+      z-index: 25;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      max-width: calc(100vw - 76px);
+    }
+
+    .hud-chip {
+      background: var(--glass);
+      border: 1px solid var(--glass-border);
+      color: #e2e8f0;
+      border-radius: 999px;
+      padding: 6px 11px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      backdrop-filter: blur(10px);
+      transition: all 0.18s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .hud-chip.active {
+      border-color: var(--cyan);
+      color: var(--cyan);
+      box-shadow: 0 0 12px rgba(0, 243, 255, 0.35);
+    }
+    .hud-chip.orange-active {
+      border-color: var(--orange);
+      color: var(--orange);
+      box-shadow: 0 0 12px rgba(255, 123, 0, 0.38);
+    }
+
+    /* Top-Right Circular Bunny-Log (∞) & Dev Shell Buttons */
+    #top-right-orbs {
+      position: fixed;
+      top: 70px;
+      right: 12px;
+      z-index: 25;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .circle-trigger {
+      width: 46px;
+      height: 46px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 30% 30%, rgba(255, 30, 66, 0.35), rgba(10, 8, 18, 0.92));
+      border: 1.5px solid var(--crimson);
+      color: #fff;
+      font-size: 18px;
+      font-weight: bold;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 0 16px rgba(255, 30, 66, 0.4);
+      backdrop-filter: blur(10px);
+      transition: transform 0.15s ease;
+    }
+    .circle-trigger:active { transform: scale(0.92); }
+    .circle-trigger.dev-orb {
+      border-color: var(--cyan);
+      background: radial-gradient(circle at 30% 30%, rgba(0, 243, 255, 0.28), rgba(10, 8, 18, 0.92));
+      box-shadow: 0 0 14px rgba(0, 243, 255, 0.3);
+      font-size: 12px;
+    }
+
+    /* Center Reticle & Target Lock Card */
+    #reticle-wrap {
+      position: fixed;
+      top: 46%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 15;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .reticle-ring {
+      width: 74px;
+      height: 74px;
+      border-radius: 50%;
+      border: 1.5px dashed rgba(0, 243, 255, 0.45);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.2s ease;
+    }
+    .reticle-ring.locked {
+      width: 86px;
+      height: 86px;
+      border: 2px solid var(--orb-color);
+      box-shadow: 0 0 22px var(--orb-color), inset 0 0 12px var(--orb-color);
+    }
+
+    #target-readout {
+      margin-top: 8px;
+      background: rgba(8, 7, 15, 0.86);
+      border: 1px solid var(--glass-border);
+      border-radius: 10px;
+      padding: 6px 12px;
+      text-align: center;
+      font-size: 11px;
+      backdrop-filter: blur(8px);
+      min-width: 190px;
+      pointer-events: auto;
+    }
+
+    /* SOS / Guardian Dialogue Ticker */
+    #sos-banner {
+      position: fixed;
+      bottom: 162px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(92vw, 440px);
+      z-index: 22;
+      background: rgba(14, 10, 22, 0.88);
+      border: 1px solid rgba(255, 123, 0, 0.55);
+      border-left: 4px solid var(--orange);
+      border-radius: 12px;
+      padding: 8px 12px;
+      font-size: 11px;
+      line-height: 1.38;
+      backdrop-filter: blur(10px);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.65);
+      cursor: pointer;
+    }
+
+    /* Bottom-Left Core Particle Orb & ME Beam Trigger */
+    #orb-dock {
+      position: fixed;
+      bottom: 14px;
+      left: 14px;
+      z-index: 25;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+
+    #orb-canvas {
+      width: 104px;
+      height: 104px;
+      border-radius: 50%;
+      cursor: pointer;
+      filter: drop-shadow(0 0 14px var(--orb-color));
+    }
+
+    .orb-actions {
+      display: flex;
+      gap: 5px;
+    }
+
+    .mini-orb-btn {
+      background: rgba(12, 10, 22, 0.9);
+      border: 1px solid var(--orb-color);
+      color: #fff;
+      border-radius: 999px;
+      padding: 4px 9px;
+      font-size: 10px;
+      font-weight: bold;
+      cursor: pointer;
+      box-shadow: 0 0 10px rgba(255, 30, 66, 0.3);
+    }
+    .mini-orb-btn:active { transform: scale(0.94); }
+
+    /* Bottom-Right Suit-Key Radial Wheel */
+    #wheel-dock {
+      position: fixed;
+      bottom: 14px;
+      right: 14px;
+      width: 132px;
+      height: 132px;
+      z-index: 25;
+    }
+
+    .radial-ring {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(18, 14, 30, 0.92) 42%, rgba(255, 30, 66, 0.16) 100%);
+      border: 1.5px solid rgba(255, 255, 255, 0.18);
+      box-shadow: 0 0 24px rgba(0, 0, 0, 0.8);
+      position: relative;
+      backdrop-filter: blur(10px);
+    }
+
+    .suit-btn {
+      position: absolute;
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      background: rgba(15, 13, 25, 0.95);
+      border: 1.5px solid rgba(255, 255, 255, 0.2);
+      color: #fff;
+      font-size: 17px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+    .suit-btn.active {
+      transform: scale(1.14);
+      border-color: var(--orb-color);
+      box-shadow: 0 0 14px var(--orb-color);
+    }
+    .suit-heart { top: 6px; left: 50%; transform: translateX(-50%); color: #ff2e63; }
+    .suit-heart.active { transform: translateX(-50%) scale(1.14); }
+    .suit-diamond { right: 6px; top: 50%; transform: translateY(-50%); color: #ff9f1c; }
+    .suit-diamond.active { transform: translateY(-50%) scale(1.14); }
+    .suit-spade { bottom: 6px; left: 50%; transform: translateX(-50%); color: #00f3ff; }
+    .suit-spade.active { transform: translateX(-50%) scale(1.14); }
+    .suit-club { left: 6px; top: 50%; transform: translateY(-50%); color: #b026ff; }
+    .suit-club.active { transform: translateY(-50%) scale(1.14); }
+
+    .exec-core {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--crimson), var(--violet));
+      border: 1.5px solid #fff;
+      color: #fff;
+      font-size: 10px;
+      font-weight: bold;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 0 14px var(--crimson);
+    }
+    .exec-core:active { transform: translate(-50%, -50%) scale(0.92); }
+
+    /* Glassmorphic Overlay Drawers (Bunny-Log & Dev Pipeline Shell) */
+    .overlay-sheet {
+      position: fixed;
+      inset: 12px;
+      z-index: 40;
+      background: rgba(8, 7, 14, 0.94);
+      border: 1.5px solid var(--crimson);
+      border-radius: 20px;
+      backdrop-filter: blur(16px);
+      display: none;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 0 40px rgba(255, 30, 66, 0.35);
+    }
+    .overlay-sheet.open { display: flex; }
+
+    .sheet-header {
+      padding: 12px 16px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: rgba(255, 30, 66, 0.08);
+    }
+
+    .sheet-tabs {
+      display: flex;
+      gap: 6px;
+      padding: 8px 14px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      overflow-x: auto;
+    }
+
+    .tab-pill {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: #cbd5e1;
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 11px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .tab-pill.active {
+      background: rgba(255, 30, 66, 0.25);
+      border-color: var(--crimson);
+      color: #fff;
+    }
+
+    .sheet-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .card-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+      gap: 10px;
+    }
+
+    .log-card {
+      background: rgba(18, 15, 28, 0.9);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-left: 3px solid var(--crimson);
+      border-radius: 12px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .log-card.uncollected {
+      border-style: dashed;
+      border-left-style: dashed;
+      border-color: rgba(255, 123, 0, 0.45);
+      opacity: 0.88;
+    }
+
+    .card-actions {
+      display: flex;
+      gap: 6px;
+      margin-top: 4px;
+    }
+
+    .card-btn {
+      flex: 1;
+      background: rgba(0, 243, 255, 0.14);
+      border: 1px solid rgba(0, 243, 255, 0.4);
+      color: var(--cyan);
+      border-radius: 8px;
+      padding: 5px 8px;
+      font-size: 10px;
+      font-weight: bold;
+      cursor: pointer;
+      text-align: center;
+    }
+    .card-btn.sticker-mode {
+      background: rgba(255, 123, 0, 0.16);
+      border-color: rgba(255, 123, 0, 0.5);
+      color: var(--orange);
+    }
+
+    pre.code-slot {
+      background: #040407;
+      border: 1px solid #1e293b;
+      border-radius: 10px;
+      padding: 10px;
+      font-size: 11px;
+      color: #7dd3fc;
+      overflow-x: auto;
+      line-height: 1.45;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Optional Live Camera Feed for AR Mode -->
+  <video id="ar-video" autoplay playsinline muted></video>
+
+  <!-- 360° ZauberWald / St. PauliWE + Dove Network + ME Beam Canvas -->
+  <canvas id="world-canvas"></canvas>
+
+  <!-- Horizon Signal & 360° Compass Bar -->
+  <header id="horizon-bar">
+    <div class="horizon-top">
+      <div class="badge-pill">
+        <span class="pulse-dot"></span>
+        <span>PROTOTYPE_C0D3_RED_Q // ST. PAULIWE</span>
+      </div>
+      <div class="badge-pill">
+        <span id="bearing-readout" style="color:var(--cyan);font-weight:bold;">042° NE</span>
+        <span>|</span>
+        <span id="me-readout" style="color:var(--orange);">ME: 100%</span>
+      </div>
+    </div>
+    <canvas id="compass-canvas"></canvas>
+  </header>
+
+  <!-- Top-Left Sensor, AR & Dove Mesh Controls -->
+  <div id="sensor-controls">
+    <button class="hud-chip" id="btn-ar" onclick="toggleARCamera()">📷 CAM AR: OFF</button>
+    <button class="hud-chip" id="btn-gyro" onclick="toggleGyro()">🧭 GYRO: OFF</button>
+    <button class="hud-chip" id="btn-sweep" onclick="toggleAutoSweep()">↻ 360° SWEEP</button>
+    <button class="hud-chip orange-active" id="btn-sos" onclick="triggerGuardianSOS()">🕊️ SOS ESCORT (#OrangeWeek)</button>
+  </div>
+
+  <!-- Top-Right Circular Bunny-Log (∞) & Developer Shell Triggers -->
+  <div id="top-right-orbs">
+    <button class="circle-trigger" onclick="openSheet('bunny-log')" title="Bunny-Log & Map Cards">∞</button>
+    <button class="circle-trigger dev-orb" onclick="openSheet('dev-shell')" title="Developer Pipeline Shell">&lt;/&gt;</button>
+  </div>
+
+  <!-- Center 360° Target Lock Reticle -->
+  <div id="reticle-wrap">
+    <div class="reticle-ring" id="reticle-ring">
+      <div style="width:6px;height:6px;border-radius:50%;background:var(--cyan);"></div>
+    </div>
+    <div id="target-readout">
+      <div id="target-title" style="font-weight:bold;color:var(--cyan);">SCANNING ZAUBERWALD...</div>
+      <div id="target-sub" style="font-size:10px;color:#cbd5e1;margin-top:2px;">Swipe 360° or tap [↻ SWEEP]</div>
+    </div>
+  </div>
+
+  <!-- Guardian Angels / ZauberWald Narrative Dialogue Box -->
+  <div id="sos-banner" onclick="cycleDialogue()">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:3px;">
+      <span id="dialog-speaker" style="font-weight:bold;color:var(--orange);">X1 // RED QUEEN (C0D3_RED_Q)</span>
+      <span style="font-size:9px;color:#94a3b8;">TAP FOR NEXT ▶</span>
+    </div>
+    <div id="dialog-body">
+      "Yo X0, ZauberWald grid is live. Swipe 360° to spot nearby Doves and Guardian Angels—tap [⚡ ME BEAM] to send protective mental energy or [➹ JUMP] to warp!"
+    </div>
+  </div>
+
+  <!-- Bottom-Left Core Particle Orb + ME Beam & Nav Jump -->
+  <div id="orb-dock">
+    <canvas id="orb-canvas" width="120" height="120" onclick="fireMEBeam()"></canvas>
+    <div class="orb-actions">
+      <button class="mini-orb-btn" onclick="fireMEBeam()">⚡ ME BEAM</button>
+      <button class="mini-orb-btn" style="border-color:var(--cyan);color:var(--cyan);" onclick="triggerNavJump()">➹ JUMP</button>
+    </div>
+  </div>
+
+  <!-- Bottom-Right Suit-Key Radial Wheel -->
+  <div id="wheel-dock">
+    <div class="radial-ring">
+      <button class="suit-btn suit-heart active" data-suit="heart" onclick="selectSuit('heart')" title="Empathy & Guardian Escort">♥</button>
+      <button class="suit-btn suit-diamond" data-suit="diamond" onclick="selectSuit('diamond')" title="Evidence & Safe-Route Ledger">♦</button>
+      <button class="suit-btn suit-spade" data-suit="spade" onclick="selectSuit('spade')" title="Shield & Signal Disrupt">♠</button>
+      <button class="suit-btn suit-club" data-suit="club" onclick="selectSuit('club')" title="Stealth & ZauberWald Path">♣</button>
+      <button class="exec-core" onclick="executeSuitAction()">EXEC</button>
+    </div>
+  </div>
+
+  <!-- BUNNY-LOG (∞) MODAL: Items, Evidence, X0-X10 Cards & Map Placement -->
+  <div class="overlay-sheet" id="sheet-bunny-log">
+    <div class="sheet-header">
+      <div>
+        <div style="font-weight:bold;color:var(--crimson);font-size:13px;">∞ BUNNY-LOG // CARDS, STICKERS &amp; X0–X10</div>
+        <div style="font-size:10px;color:#94a3b8;">Reuse collected cards or pin uncollected items as map stickers at current bearing</div>
+      </div>
+      <button class="hud-chip" onclick="closeSheets()">✕ CLOSE</button>
+    </div>
+    <div class="sheet-tabs">
+      <button class="tab-pill active" id="tab-all" onclick="filterBunnyLog('all')">ALL DECK</button>
+      <button class="tab-pill" id="tab-items" onclick="filterBunnyLog('item')">ITEMS &amp; EVIDENCE</button>
+      <button class="tab-pill" id="tab-cast" onclick="filterBunnyLog('cast')">CAST (X0–X10)</button>
+      <button class="tab-pill" id="tab-pinned" onclick="filterBunnyLog('pinned')">PINNED ON MAP (<span id="pin-count">0</span>)</button>
+    </div>
+    <div class="sheet-body">
+      <div class="card-grid" id="bunny-card-grid"></div>
+    </div>
+  </div>
+
+  <!-- DEVELOPER PIPELINE & APP SHELL MODAL -->
+  <div class="overlay-sheet" id="sheet-dev-shell" style="border-color:var(--cyan);">
+    <div class="sheet-header" style="background:rgba(0,243,255,0.08);">
+      <div>
+        <div style="font-weight:bold;color:var(--cyan);font-size:13px;">&lt;/&gt; UTOPIA DEVELOPER SHELL // PIPELINE HOOKS</div>
+        <div style="font-size:10px;color:#94a3b8;">Modular single-file runtime for custom OCR, sprite sheets, and civic mesh plugins</div>
+      </div>
+      <button class="hud-chip" onclick="closeSheets()">✕ CLOSE</button>
+    </div>
+    <div class="sheet-body">
+      <div class="log-card" style="border-left-color:var(--cyan);">
+        <div style="font-weight:bold;color:#fff;font-size:12px;">1. Simulated Civic Mesh &amp; Comms Dummy</div>
+        <div style="font-size:11px;color:#cbd5e1;">
+          All SOS signals, Dove peer detections, and Guardian Angel escorts in this build run locally in simulation mode for presentation and prototyping. Developers can bind real local pipelines via <code style="color:var(--cyan);">window.UtopiaShell</code>.
+        </div>
+        <div class="card-actions">
+          <button class="card-btn" onclick="runDummyPipelineTest()">▶ RUN SIMULATED COMMS PING</button>
+          <button class="card-btn sticker-mode" onclick="spawnSimulatedPlayer()">+ SPAWN NEARBY DOVE PEER</button>
+        </div>
+      </div>
+
+      <div class="log-card" style="border-left-color:var(--violet);">
+        <div style="font-weight:bold;color:#fff;font-size:12px;">2. Plug-In Architecture (<code style="color:var(--cyan);">window.UtopiaShell</code>)</div>
+        <pre class="code-slot">// Attach your own OCR, Sprite Atlas, or Map Pipeline:
+window.UtopiaShell.registerPipeline("custom-ocr-hud", (ctx) =&gt; {
+  console.log("Bearing:", ctx.yawDeg, "Active Suit:", ctx.suit);
+  // Inject custom nodes into Bunny-Log or 360° AR space:
+  window.UtopiaShell.addMapPin({
+    title: "CUSTOM NODE",
+    icon: "🔮",
+    yaw: ctx.yawDeg,
+    asSticker: false
+  });
+});</pre>
+      </div>
+
+      <div class="log-card" style="border-left-color:var(--emerald);">
+        <div style="font-weight:bold;color:#fff;font-size:12px;">3. Active Registered Pipelines</div>
+        <div id="pipeline-list" style="font-size:11px;color:#a7f3d0;"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /* =========================================================================
+       1. CORE STATE & SUIT / MENTAL ENERGY (ME) CONFIGURATION
+       ========================================================================= */
+    const SUITS = {
+      heart: {
+        symbol: '♥',
+        name: 'EMPATHY // GUARDIAN ESCORT',
+        color: '#ff2e63',
+        rgb: [255, 46, 99],
+        meMode: 'Protective Empathy Wave',
+        desc: 'Shields & guides vulnerable allies toward safe civic hubs.'
+      },
+      diamond: {
+        symbol: '♦',
+        name: 'EVIDENCE // SAFE-ROUTE LEDGER',
+        color: '#ff9f1c',
+        rgb: [255, 159, 28],
+        meMode: 'Chain-of-Custody Pulse',
+        desc: 'Verifies safe corridors & stamps decentralized witness logs.'
+      },
+      spade: {
+        symbol: '♠',
+        name: 'SHIELD // SIGNAL DISRUPT',
+        color: '#00f3ff',
+        rgb: [0, 243, 255],
+        meMode: 'Harmonic Jammer Beam',
+        desc: 'Sever hostile tracker locks without escalating violence.'
+      },
+      club: {
+        symbol: '♣',
+        name: 'STEALTH // ZAUBERWALD PATH',
+        color: '#b026ff',
+        rgb: [176, 38, 255],
+        meMode: 'Shadow Veil Resonance',
+        desc: 'Reveals hidden forest trails & acoustic blind spots.'
+      }
+    };
+
+    const state = {
+      yaw: 42,          // 0 - 360 degrees
+      pitch: 0,         // -35 to +35
+      velYaw: 0,
+      velPitch: 0,
+      targetYaw: null,  // For smooth NAV JUMP interpolation
+      suit: 'heart',
+      meCharge: 100,
+      arActive: false,
+      gyroActive: false,
+      autoSweep: false,
+      beamTimer: 0,
+      beamTargetScreen: null,
+      dialogIndex: 0,
+      logFilter: 'all',
+      frame: 0
+    };
+
+    /* =========================================================================
+       2. CAST (X0–X10) & COLLECTIBLE CARDS / STICKERS (BUNNY-LOG)
+       ========================================================================= */
+    const bunnyDeck = [
+      // Cast X0 - X10
+      {
+        id: 'X0',
+        category: 'cast',
+        collected: true,
+        icon: '🐇',
+        title: 'X0 // ZERO ("Luchs-Hop")',
+        role: 'Harbor Investigator & Signal Weaver',
+        detail: 'Listens between rain and radio static in St. PauliWE; turns legal truth into street-level protection.',
+        yaw: 42
+      },
+      {
+        id: 'X1',
+        category: 'cast',
+        collected: true,
+        icon: '👑',
+        title: 'X1 // C0D3_RED_Q (Red Queen)',
+        role: 'ZauberWald Sovereign & Holo-Card Strategist',
+        detail: 'Crimson-hooded bunny tactician channeling Lydia-the-Bard theatrical defiance in Nerd Gen XYZ & B code.',
+        yaw: 18
+      },
+      {
+        id: 'X2',
+        category: 'cast',
+        collected: true,
+        icon: '👼',
+        title: 'X2 // GUARDIAN ANGEL (Hinz & Kuntz Mesh)',
+        role: 'Civic Street Escort Node',
+        detail: 'Simulated #OrangeWeek solidarity relay guiding people safely to counseling & legal appointments.',
+        yaw: 88
+      },
+      {
+        id: 'X3',
+        category: 'cast',
+        collected: true,
+        icon: '🏮',
+        title: 'X3 // OMA-3 (Omas gegen Rechts Relay)',
+        role: 'Civic Watch & Silver Lantern',
+        detail: 'Unshakeable neighborhood presence standing watch at plazas & transit hubs against intimidation.',
+        yaw: 118
+      },
+      {
+        id: 'X4',
+        category: 'cast',
+        collected: true,
+        icon: '🕊️',
+        title: 'X4 // DOVE-WEAVER (Takt)',
+        role: 'Acoustic & Carrier-Dove Mesh Tech',
+        detail: 'Keeps offline peer-to-peer Dove packets hopping across rooftops when cellular grids choke.',
+        yaw: 155
+      },
+      {
+        id: 'X5',
+        category: 'cast',
+        collected: false,
+        icon: '🐺',
+        title: 'X5 // WOLF-5 (Fenris)',
+        role: 'ZauberWald Border Scout',
+        detail: 'Tracks shadow-syndicate drones along the Elbe fog line. (Uncollected — placeable as map sticker)',
+        yaw: 205
+      },
+      {
+        id: 'X6',
+        category: 'cast',
+        collected: true,
+        icon: '🦉',
+        title: 'X6 // OWL-6 (Maren)',
+        role: 'Archivist & Human-Rights Clerk',
+        detail: 'Transforms raw field scans into structured human-rights manifests.',
+        yaw: 242
+      },
+      {
+        id: 'X7',
+        category: 'cast',
+        collected: false,
+        icon: '🦊',
+        title: 'X7 // FOX-7 (Sora)',
+        role: 'Altona Rooftop Courier',
+        detail: 'Maps zero-surveillance walkways from St. Pauli to Altona library stacks.',
+        yaw: 278
+      },
+      {
+        id: 'X8',
+        category: 'cast',
+        collected: false,
+        icon: '🕷️',
+        title: 'X8 // SPIDER-8 (Arachne)',
+        role: 'Decentralized Thread Weaver',
+        detail: 'Links isolated witnesses into a tamper-evident solidarity web.',
+        yaw: 310
+      },
+      {
+        id: 'X9',
+        category: 'cast',
+        collected: true,
+        icon: '🎶',
+        title: 'X9 // BARD-9 (Lydia Echo)',
+        role: 'Harmonic Lore & Ballad Synth',
+        detail: 'Turns fairy-tale rebel anthems into frequencies that boost crew Mental Energy.',
+        yaw: 338
+      },
+      {
+        id: 'X10',
+        category: 'cast',
+        collected: false,
+        icon: '💠',
+        title: 'X10 // AEGIS-10 (Paradox Core)',
+        role: 'Utopia Blueprint Kernel',
+        detail: 'The master key uniting ZauberWald empathy with real-world civic tools.',
+        yaw: 0
+      },
+      // Items & Evidence Cards
+      {
+        id: 'ITEM-01',
+        category: 'item',
+        collected: true,
+        icon: '🧡',
+        title: 'ORANGE WEEK BEACON',
+        role: 'Civic Solidarity Token',
+        detail: 'Marks a verified safe-escort meeting point in the St. PauliWE prototype.',
+        yaw: 88
+      },
+      {
+        id: 'ITEM-02',
+        category: 'item',
+        collected: true,
+        icon: '🃏',
+        title: 'CRIMSON PARADOX CARD',
+        role: 'Red Queen Holo-Key',
+        detail: 'Unlocks Mental Energy beam amplification when aligned with ♥ or ♦.',
+        yaw: 18
+      },
+      {
+        id: 'ITEM-03',
+        category: 'item',
+        collected: false,
+        icon: '🗝️',
+        title: 'ZAUBERWALD ROOT KEY',
+        role: 'Uncollected Relic (Sticker Ready)',
+        detail: 'Not yet collected in field—pin as a sticker on the 360° map to mark suspected hidden nodes.',
+        yaw: 195
+      },
+      {
+        id: 'ITEM-04',
+        category: 'item',
+        collected: false,
+        icon: '📜',
+        title: 'HARBOR MANIFEST FRAGMENT',
+        role: 'Uncollected Evidence (Sticker Ready)',
+        detail: 'Encrypted transit log waiting to be decoded via Developer OCR Pipeline.',
+        yaw: 260
+      }
+    ];
+
+    /* =========================================================================
+       3. 360° SPATIAL NODES, DOVE NETWORK PEERS & USER MAP PINS
+       ========================================================================= */
+    const spatialNodes = [
+      {
+        id: 'node-redq',
+        yaw: 18,
+        pitch: -4,
+        icon: '👑',
+        label: 'X1 // C0D3_RED_Q THRONE',
+        sub: 'ZauberWald Gate • Holo-Card Sync',
+        color: '#ff1e42',
+        type: 'lore',
+        meBoosted: false
+      },
+      {
+        id: 'node-sos',
+        yaw: 88,
+        pitch: 2,
+        icon: '🧡',
+        label: 'GUARDIAN ANGELS // SOS HUB',
+        sub: 'St. PauliWE × Hinz & Kuntz × Omas gegen Rechts (#OrangeWeek)',
+        color: '#ff7b00',
+        type: 'sos',
+        meBoosted: false
+      },
+      {
+        id: 'node-dove1',
+        yaw: 142,
+        pitch: -7,
+        icon: '🕊️',
+        label: 'DOVE PEER // X4 TAKT (12m)',
+        sub: 'AR Mesh Nearby Player • Simulated Signal 98%',
+        color: '#00f3ff',
+        type: 'dove',
+        meBoosted: false
+      },
+      {
+        id: 'node-forest',
+        yaw: 215,
+        pitch: 4,
+        icon: '🌲',
+        label: 'ZAUBERWALD // BARD-9 ECHO',
+        sub: 'Lydia-Mood Resonance • Empathy Sanctuary',
+        color: '#b026ff',
+        type: 'lore',
+        meBoosted: false
+      },
+      {
+        id: 'node-dove2',
+        yaw: 292,
+        pitch: -2,
+        icon: '🕊️',
+        label: 'DOVE PEER // X6 MAREN (24m)',
+        sub: 'AR Mesh Nearby Player • Legal Safe-Route Sync',
+        color: '#00ff88',
+        type: 'dove',
+        meBoosted: false
+      }
+    ];
+
+    const userMapPins = []; // Populated when user places cards or stickers on the 360° map
+
+    // Animated ambient carrier doves in 360° sky
+    const ambientDoves = Array.from({ length: 7 }, (_, i) => ({
+      yaw: (i * 51 + 15) % 360,
+      pitch: -14 + (i % 3) * 5,
+      speed: 0.04 + (i % 3) * 0.015,
+      phase: i * 1.1
+    }));
+
+    const sosDialogues = [
+      {
+        speaker: 'X1 // RED QUEEN (C0D3_RED_Q)',
+        text: '"Yo X0, ZauberWald grid is live. Swipe 360° to spot nearby Doves and Guardian Angels—tap [⚡ ME BEAM] to send protective mental energy or [➹ JUMP] to warp!"'
+      },
+      {
+        speaker: 'X2 // GUARDIAN ANGEL (ST. PAULIWE SOS)',
+        text: '"SOS Escort Demo (#OrangeWeek): Guiding a community member safely from St. Pauli transit toward legal & social support—Omas gegen Rechts & Hinz & Kuntz relays standing by."'
+      },
+      {
+        speaker: 'X9 // BARD-9 (ZAUBERWALD ARC)',
+        text: '"In the neon woods where crowns turn corrupt, we flip the script—no lone victims in the dark, every Dove on the mesh lights a safe path home."'
+      },
+      {
+        speaker: 'X0 // ZERO ("LUCHS-HOP")',
+        text: '"Open [∞] Bunny-Log to reuse collected cards—or slap uncollected items onto the 360° map as holographic stickers to mark blind spots."'
+      }
+    ];
+
+    /* =========================================================================
+       4. DEVELOPER PIPELINE SHELL (window.UtopiaShell)
+       ========================================================================= */
+    const registeredPipelines = [
+      { name: 'st-pauliwe-dove-sim', desc: 'Local simulated AR peer & carrier-dove packet mesh' },
+      { name: 'me-harmonic-beam', desc: 'Orb-to-reticle Mental Energy beam & Nav-Jump router' }
+    ];
+
+    window.UtopiaShell = {
+      version: '1.0.0-RED_Q',
+      getState: () => ({
+        yawDeg: Math.round(((state.yaw % 360) + 360) % 360),
+        pitchDeg: Math.round(state.pitch),
+        suit: state.suit,
+        meCharge: state.meCharge,
+        deck: bunnyDeck,
+        pins: userMapPins
+      }),
+      registerPipeline: (name, callback) => {
+        registeredPipelines.push({ name, desc: 'Custom developer module', callback });
+        renderPipelineList();
+      },
+      addMapPin: ({ title, icon = '📍', yaw = state.yaw, asSticker = false }) => {
+        userMapPins.push({
+          id: 'pin-' + Date.now() + Math.random(),
+          title,
+          icon,
+          yaw: ((yaw % 360) + 360) % 360,
+          pitch: state.pitch,
+          asSticker
+        });
+        updatePinCount();
+      }
+    };
+
+    function renderPipelineList() {
+      const el = document.getElementById('pipeline-list');
+      if (!el) return;
+      el.innerHTML = registeredPipelines
+        .map(p => `<div style="padding:4px 0;border-bottom:1px solid rgba(255,255,255,0.06);">• <strong>${p.name}</strong>: ${p.desc}</div>`)
+        .join('');
+    }
+
+    function runDummyPipelineTest() {
+      const dummyPayload = {
+        simMode: true,
+        timestamp: new Date().toISOString(),
+        bearing: Math.round(((state.yaw % 360) + 360) % 360) + '°',
+        activeSuit: state.suit.toUpperCase(),
+        dovePeersOnline: spatialNodes.filter(n => n.type === 'dove').length
+      };
+      registeredPipelines.forEach(p => {
+        if (typeof p.callback === 'function') {
+          try { p.callback(window.UtopiaShell.getState()); } catch (e) {}
+        }
+      });
+      document.getElementById('dialog-speaker').textContent = 'DEV SHELL // SIMULATED COMMS PING';
+      document.getElementById('dialog-body').textContent = `Simulated packet OK: ${JSON.stringify(dummyPayload)}`;
+      closeSheets();
+    }
+
+    function spawnSimulatedPlayer() {
+      const spawnYaw = (((state.yaw + 22) % 360) + 360) % 360;
+      const num = Math.floor(Math.random() * 90) + 10;
+      spatialNodes.push({
+        id: 'dove-sim-' + Date.now(),
+        yaw: spawnYaw,
+        pitch: -3,
+        icon: '🕊️',
+        label: `DOVE PEER // GUEST-${num} (${Math.floor(Math.random()*18)+5}m)`,
+        sub: 'Simulated Nearby AR Player • Mesh Handshake OK',
+        color: '#00f3ff',
+        type: 'dove',
+        meBoosted: false
+      });
+      state.targetYaw = spawnYaw;
+      closeSheets();
+    }
+
+    /* =========================================================================
+       5. CANVAS RENDERING: 360° ZAUBERWALD / ST. PAULIWE + RED QUEEN + BEAMS
+       ========================================================================= */
+    const worldCanvas = document.getElementById('world-canvas');
+    const wCtx = worldCanvas.getContext('2d');
+    const compassCanvas = document.getElementById('compass-canvas');
+    const cCtx = compassCanvas.getContext('2d');
+    const orbCanvas = document.getElementById('orb-canvas');
+    const oCtx = orbCanvas.getContext('2d');
+
+    function resizeAll() {
+      worldCanvas.width = window.innerWidth;
+      worldCanvas.height = window.innerHeight;
+      compassCanvas.width = compassCanvas.clientWidth || window.innerWidth - 24;
+      compassCanvas.height = 24;
+    }
+    window.addEventListener('resize', resizeAll);
+    resizeAll();
+
+    // Helper: shortest angular delta (-180 to +180)
+    function angleDiff(a, b) {
+      let d = ((b - a + 540) % 360) - 180;
+      return d;
+    }
+
+    function project360(targetYaw, targetPitch, fov = 78) {
+      const dYaw = angleDiff(state.yaw, targetYaw);
+      if (Math.abs(dYaw) > fov * 0.72) return null;
+      const x = (0.5 + dYaw / fov) * worldCanvas.width;
+      const y = (0.48 + (targetPitch - state.pitch) / 55) * worldCanvas.height;
+      return { x, y, dYaw };
+    }
+
+    // Stylized Red Queen (C0D3_RED_Q) Hologram Avatar (inspired by QUEEN.jpg)
+    function drawRedQueenHologram(ctx, cx, cy, scale) {
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(scale, scale);
+
+      // Crimson aura glow
+      const grad = ctx.createRadialGradient(0, 0, 6, 0, 0, 56);
+      grad.addColorStop(0, 'rgba(255, 30, 66, 0.45)');
+      grad.addColorStop(1, 'rgba(255, 30, 66, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(0, 0, 56, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Crimson bunny-eared hood
+      ctx.fillStyle = '#99001f';
+      ctx.strokeStyle = '#ff2e55';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-16, -24);
+      ctx.quadraticCurveTo(-22, -52, -10, -54);
+      ctx.quadraticCurveTo(-4, -38, -4, -26);
+      ctx.quadraticCurveTo(0, -29, 4, -26);
+      ctx.quadraticCurveTo(4, -38, 10, -54);
+      ctx.quadraticCurveTo(22, -52, 16, -24);
+      ctx.quadraticCurveTo(26, 4, 22, 34);
+      ctx.lineTo(-22, 34);
+      ctx.quadraticCurveTo(-26, 4, -16, -24);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Face & dark mask
+      ctx.fillStyle = '#f8e1d4';
+      ctx.beginPath();
+      ctx.arc(0, -10, 13, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#120d1d';
+      ctx.beginPath();
+      ctx.ellipse(0, -5, 12, 7, 0, 0, Math.PI);
+      ctx.fill();
+
+      // Glowing amber eye
+      ctx.fillStyle = '#ffbe0b';
+      ctx.shadowColor = '#ffbe0b';
+      ctx.shadowBlur = 8;
+      ctx.beginPath();
+      ctx.ellipse(5, -11, 3.2, 2, -0.15, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+
+      // Floating glowing red holo-card in hand
+      ctx.save();
+      ctx.translate(24, 8);
+      ctx.rotate(-0.18);
+      ctx.fillStyle = 'rgba(255, 30, 66, 0.32)';
+      ctx.strokeStyle = '#ff4d6d';
+      ctx.lineWidth = 1.8;
+      ctx.fillRect(-10, -13, 20, 26);
+      ctx.strokeRect(-10, -13, 20, 26);
+      ctx.fillStyle = '#fff';
+      ctx.font = '10px monospace';
+      ctx.fillText('♛', -5, 4);
+      ctx.restore();
+
+      ctx.restore();
+    }
+
+    let lockedNode = null;
+
+    function renderWorld() {
+      const W = worldCanvas.width;
+      const H = worldCanvas.height;
+      wCtx.clearRect(0, 0, W, H);
+
+      // Background: Transparent if AR Camera is live, else dark OLED ZauberWald × St. PauliWE twilight
+      if (!state.arActive) {
+        const sky = wCtx.createLinearGradient(0, 0, 0, H);
+        sky.addColorStop(0, '#05040b');
+        sky.addColorStop(0.52, '#13091f');
+        sky.addColorStop(0.82, '#1e0c18');
+        sky.addColorStop(1, '#06050a');
+        wCtx.fillStyle = sky;
+        wCtx.fillRect(0, 0, W, H);
+
+        // Panoramic 360° ZauberWald trees & St. Pauli harbor cranes
+        const horizonY = H * (0.56 - state.pitch / 90);
+        for (let deg = 0; deg < 360; deg += 12) {
+          const p = project360(deg, 0, 95);
+          if (!p) continue;
+          const isForest = deg > 150 && deg < 330;
+          const h = 45 + ((deg * 17) % 65);
+          if (isForest) {
+            // ZauberWald bioluminescent trees
+            wCtx.fillStyle = 'rgba(22, 12, 38, 0.88)';
+            wCtx.beginPath();
+            wCtx.moveTo(p.x - 18, horizonY + 12);
+            wCtx.lineTo(p.x, horizonY - h);
+            wCtx.lineTo(p.x + 18, horizonY + 12);
+            wCtx.closePath();
+            wCtx.fill();
+
+            wCtx.fillStyle = deg % 24 === 0 ? 'rgba(176, 38, 255, 0.55)' : 'rgba(255, 123, 0, 0.45)';
+            wCtx.beginPath();
+            wCtx.arc(p.x, horizonY - h * 0.45, 2.2, 0, Math.PI * 2);
+            wCtx.fill();
+          } else {
+            // St. PauliWE neon skyline & harbor silhouettes
+            wCtx.fillStyle = 'rgba(14, 12, 24, 0.92)';
+            wCtx.fillRect(p.x - 14, horizonY - h, 28, h + 12);
+            wCtx.strokeStyle = deg % 24 === 0 ? 'rgba(255, 30, 66, 0.45)' : 'rgba(0, 243, 255, 0.35)';
+            wCtx.lineWidth = 1;
+            wCtx.strokeRect(p.x - 14, horizonY - h, 28, h + 12);
+          }
+        }
+
+        // Cyber grid floor
+        wCtx.strokeStyle = 'rgba(255, 30, 66, 0.14)';
+        wCtx.lineWidth = 1;
+        for (let r = 1; r <= 5; r++) {
+          const gy = horizonY + Math.pow(r, 1.65) * 14;
+          if (gy < H) {
+            wCtx.beginPath();
+            wCtx.moveTo(0, gy);
+            wCtx.lineTo(W, gy);
+            wCtx.stroke();
+          }
+        }
+      } else {
+        // Subtle AR tint frame
+        wCtx.fillStyle = 'rgba(8, 6, 16, 0.22)';
+        wCtx.fillRect(0, 0, W, H);
+      }
+
+      // Render Ambient Dove Network Flock in 360° Sky
+      ambientDoves.forEach(d => {
+        d.yaw = (d.yaw + d.speed) % 360;
+        const bobPitch = d.pitch + Math.sin(state.frame * 0.05 + d.phase) * 1.8;
+        const pos = project360(d.yaw, bobPitch);
+        if (!pos) return;
+        wCtx.font = '16px sans-serif';
+        wCtx.fillText('🕊️', pos.x - 8, pos.y);
+        wCtx.strokeStyle = 'rgba(0, 243, 255, 0.25)';
+        wCtx.beginPath();
+        wCtx.moveTo(pos.x, pos.y + 4);
+        wCtx.lineTo(pos.x - 24, pos.y + 10);
+        wCtx.stroke();
+      });
+
+      // Render 360° Spatial Nodes & Check Reticle Lock
+      lockedNode = null;
+      let bestDist = 54;
+
+      spatialNodes.forEach(node => {
+        const pos = project360(node.yaw, node.pitch);
+        if (!pos) return;
+
+        // Special Red Queen hologram render
+        if (node.id === 'node-redq') {
+          drawRedQueenHologram(wCtx, pos.x, pos.y - 36, 0.85);
+        }
+
+        // Node Beacon Ring
+        const ringColor = node.meBoosted ? '#00ff88' : node.color;
+        wCtx.strokeStyle = ringColor;
+        wCtx.lineWidth = 2;
+        wCtx.beginPath();
+        wCtx.arc(pos.x, pos.y, 20 + Math.sin(state.frame * 0.08) * 3, 0, Math.PI * 2);
+        wCtx.stroke();
+
+        wCtx.fillStyle = 'rgba(10, 8, 18, 0.85)';
+        wCtx.beginPath();
+        wCtx.arc(pos.x, pos.y, 17, 0, Math.PI * 2);
+        wCtx.fill();
+
+        wCtx.font = '18px sans-serif';
+        wCtx.textAlign = 'center';
+        wCtx.textBaseline = 'middle';
+        wCtx.fillText(node.icon, pos.x, pos.y);
+
+        // Tag pill below node
+        wCtx.font = 'bold 10px monospace';
+        wCtx.fillStyle = ringColor;
+        wCtx.fillText(node.label, pos.x, pos.y + 30);
+
+        const dist = Math.hypot(pos.x - W * 0.5, pos.y - H * 0.46);
+        if (dist < bestDist) {
+          bestDist = dist;
+          lockedNode = { ...node, screenX: pos.x, screenY: pos.y };
+        }
+      });
+
+      // Render User-Placed Bunny-Log Cards & Stickers on the 360° Map
+      userMapPins.forEach(pin => {
+        const pos = project360(pin.yaw, pin.pitch);
+        if (!pos) return;
+        wCtx.save();
+        wCtx.strokeStyle = pin.asSticker ? '#ff7b00' : '#00f3ff';
+        wCtx.setLineDash(pin.asSticker ? [4, 3] : []);
+        wCtx.fillStyle = 'rgba(12, 10, 22, 0.88)';
+        wCtx.beginPath();
+        wCtx.roundRect(pos.x - 56, pos.y - 22, 112, 44, 10);
+        wCtx.fill();
+        wCtx.stroke();
+
+        wCtx.font = '15px sans-serif';
+        wCtx.textAlign = 'center';
+        wCtx.fillText(pin.icon, pos.x, pos.y - 6);
+        wCtx.font = 'bold 9px monospace';
+        wCtx.fillStyle = pin.asSticker ? '#ff9f1c' : '#00f3ff';
+        wCtx.fillText((pin.asSticker ? '[STICKER] ' : '') + pin.title.slice(0, 14), pos.x, pos.y + 13);
+        wCtx.restore();
+      });
+
+      // Update Reticle UI
+      const reticle = document.getElementById('reticle-ring');
+      const tTitle = document.getElementById('target-title');
+      const tSub = document.getElementById('target-sub');
+      if (lockedNode) {
+        reticle.classList.add('locked');
+        tTitle.textContent = `${lockedNode.icon} ${lockedNode.label}`;
+        tTitle.style.color = lockedNode.color;
+        tSub.textContent = lockedNode.sub;
+      } else {
+        reticle.classList.remove('locked');
+        tTitle.textContent = 'SCANNING 360° MESH...';
+        tTitle.style.color = 'var(--cyan)';
+        tSub.textContent = `Bearing ${Math.round(((state.yaw % 360) + 360) % 360)}° • ${spatialNodes.length} Active Nodes`;
+      }
+
+      // Render Mental Energy (ME) Beam from Core Orb to Locked Target / Reticle
+      if (state.beamTimer > 0) {
+        state.beamTimer--;
+        const suitCfg = SUITS[state.suit];
+        const startX = 66;
+        const startY = H - 72;
+        const endX = lockedNode ? lockedNode.screenX : W * 0.5;
+        const endY = lockedNode ? lockedNode.screenY : H * 0.46;
+
+        wCtx.save();
+        wCtx.strokeStyle = suitCfg.color;
+        wCtx.lineWidth = 6 + Math.sin(state.frame * 0.6) * 3;
+        wCtx.shadowColor = suitCfg.color;
+        wCtx.shadowBlur = 22;
+        wCtx.beginPath();
+        wCtx.moveTo(startX, startY);
+        const midX = (startX + endX) * 0.5 + Math.sin(state.frame * 0.5) * 18;
+        const midY = (startY + endY) * 0.5 - 24;
+        wCtx.quadraticCurveTo(midX, midY, endX, endY);
+        wCtx.stroke();
+
+        // Inner white-hot harmonic core
+        wCtx.strokeStyle = '#ffffff';
+        wCtx.lineWidth = 2;
+        wCtx.stroke();
+        wCtx.restore();
+      }
+    }
+
+    function renderCompass() {
+      const W = compassCanvas.width;
+      const H = compassCanvas.height;
+      cCtx.clearRect(0, 0, W, H);
+
+      const dirs = { 0: 'N', 45: 'NE', 90: 'E', 135: 'SE', 180: 'S', 225: 'SW', 270: 'W', 315: 'NW' };
+      const fov = 90;
+      cCtx.font = 'bold 10px monospace';
+      cCtx.textAlign = 'center';
+
+      for (let deg = 0; deg < 360; deg += 15) {
+        const diff = angleDiff(state.yaw, deg);
+        if (Math.abs(diff) > fov * 0.55) continue;
+        const x = (0.5 + diff / fov) * W;
+        cCtx.strokeStyle = dirs[deg] ? '#ff7b00' : 'rgba(255,255,255,0.28)';
+        cCtx.beginPath();
+        cCtx.moveTo(x, 2);
+        cCtx.lineTo(x, dirs[deg] ? 10 : 6);
+        cCtx.stroke();
+
+        if (dirs[deg]) {
+          cCtx.fillStyle = '#ff9f1c';
+          cCtx.fillText(dirs[deg], x, 21);
+        }
+      }
+
+      // Center bearing notch
+      cCtx.fillStyle = '#00f3ff';
+      cCtx.fillRect(W / 2 - 1, 0, 2, 12);
+
+      const normYaw = Math.round(((state.yaw % 360) + 360) % 360);
+      const cardinal = Object.entries(dirs).reduce((best, [d, lbl]) =>
+        Math.abs(angleDiff(normYaw, Number(d))) < Math.abs(angleDiff(normYaw, Number(best[0]))) ? [d, lbl] : best
+      )[1];
+      document.getElementById('bearing-readout').textContent = `${String(normYaw).padStart(3, '0')}° ${cardinal}`;
+    }
+
+    // 3D Particle Core Orb
+    const orbParticles = Array.from({ length: 68 }, (_, i) => {
+      const phi = Math.acos(-1 + (2 * i) / 68);
+      const theta = Math.sqrt(68 * Math.PI) * phi;
+      return { phi, theta, scatter: 0 };
+    });
+
+    function renderOrb() {
+      const W = orbCanvas.width;
+      const H = orbCanvas.height;
+      oCtx.clearRect(0, 0, W, H);
+      const suitCfg = SUITS[state.suit];
+
+      // Outer glass ring
+      oCtx.strokeStyle = suitCfg.color;
+      oCtx.lineWidth = 1.6;
+      oCtx.beginPath();
+      oCtx.arc(W / 2, H / 2, 44, 0, Math.PI * 2);
+      oCtx.stroke();
+
+      const rot = state.frame * 0.03;
+      const radius = 32 + (state.beamTimer > 0 ? 7 : 0);
+
+      orbParticles.forEach(p => {
+        const x3 = radius * Math.sin(p.phi) * Math.cos(p.theta + rot);
+        const y3 = radius * Math.cos(p.phi);
+        const z3 = radius * Math.sin(p.phi) * Math.sin(p.theta + rot);
+        const scale = (z3 + 60) / 95;
+        oCtx.fillStyle = suitCfg.color;
+        oCtx.globalAlpha = Math.max(0.25, Math.min(1, scale));
+        oCtx.beginPath();
+        oCtx.arc(W / 2 + x3, H / 2 + y3, 2.2 * scale, 0, Math.PI * 2);
+        oCtx.fill();
+      });
+      oCtx.globalAlpha = 1;
+
+      oCtx.fillStyle = '#fff';
+      oCtx.font = 'bold 16px sans-serif';
+      oCtx.textAlign = 'center';
+      oCtx.textBaseline = 'middle';
+      oCtx.fillText(suitCfg.symbol, W / 2, H / 2);
+    }
+
+    /* =========================================================================
+       6. INTERACTIONS: TOUCH/MOUSE DRAG, GYRO, AR CAM, ME BEAM & NAV JUMP
+       ========================================================================= */
+    let dragging = false;
+    let lastX = 0;
+    let lastY = 0;
+
+    worldCanvas.addEventListener('pointerdown', e => {
+      dragging = true;
+      state.autoSweep = false;
+      state.targetYaw = null;
+      document.getElementById('btn-sweep').classList.remove('active');
+      lastX = e.clientX;
+      lastY = e.clientY;
+    });
+
+    window.addEventListener('pointermove', e => {
+      if (!dragging) return;
+      const dx = e.clientX - lastX;
+      const dy = e.clientY - lastY;
+      lastX = e.clientX;
+      lastY = e.clientY;
+      state.velYaw = -dx * 0.22;
+      state.velPitch = dy * 0.14;
+    });
+
+    window.addEventListener('pointerup', () => { dragging = false; });
+
+    function selectSuit(suitKey) {
+      state.suit = suitKey;
+      const cfg = SUITS[suitKey];
+      document.documentElement.style.setProperty('--orb-color', cfg.color);
+      document.querySelectorAll('.suit-btn').forEach(b => b.classList.remove('active'));
+      document.querySelector(`.suit-btn[data-suit="${suitKey}"]`).classList.add('active');
+      document.getElementById('dialog-speaker').textContent = `${cfg.symbol} ${cfg.name}`;
+      document.getElementById('dialog-body').textContent = `${cfg.meMode}: ${cfg.desc}`;
+    }
+
+    function fireMEBeam() {
+      const cfg = SUITS[state.suit];
+      state.beamTimer = 28;
+      state.meCharge = Math.max(20, state.meCharge - 8);
+      document.getElementById('me-readout').textContent = `ME: ${state.meCharge}%`;
+
+      if (lockedNode) {
+        const targetObj = spatialNodes.find(n => n.id === lockedNode.id);
+        if (targetObj) targetObj.meBoosted = true;
+        document.getElementById('dialog-speaker').textContent = `⚡ ${cfg.meMode.toUpperCase()} SENT`;
+        document.getElementById('dialog-body').textContent =
+          `Projected ${cfg.symbol} Mental Energy beam onto [${lockedNode.label}] — Guardian resonance & safe-passage shield reinforced!`;
+      } else {
+        document.getElementById('dialog-speaker').textContent = `⚡ ${cfg.meMode.toUpperCase()} PULSE`;
+        document.getElementById('dialog-body').textContent =
+          `Sweeping 360° horizon with ${cfg.symbol} resonance. Lock a Dove or Guardian beacon in the center ring for targeted boost.`;
+      }
+      setTimeout(() => {
+        state.meCharge = Math.min(100, state.meCharge + 8);
+        document.getElementById('me-readout').textContent = `ME: ${state.meCharge}%`;
+      }, 2400);
+    }
+
+    function triggerNavJump() {
+      // Jump to locked node, or cycle to the next spatial node in 360° space
+      let nextNode = null;
+      if (lockedNode) {
+        const idx = spatialNodes.findIndex(n => n.id === lockedNode.id);
+        nextNode = spatialNodes[(idx + 1) % spatialNodes.length];
+      } else {
+        nextNode = spatialNodes[0];
+      }
+      if (nextNode) {
+        state.targetYaw = nextNode.yaw;
+        state.beamTimer = 18;
+        document.getElementById('dialog-speaker').textContent = '➹ NAVIGATION JUMP ENGAGED';
+        document.getElementById('dialog-body').textContent =
+          `Warping bearing to ${Math.round(nextNode.yaw)}° → [${nextNode.label}].`;
+      }
+    }
+
+    function executeSuitAction() {
+      fireMEBeam();
+    }
+
+    function triggerGuardianSOS() {
+      const sosNode = spatialNodes.find(n => n.id === 'node-sos');
+      if (sosNode) {
+        state.targetYaw = sosNode.yaw;
+        sosNode.meBoosted = true;
+      }
+      selectSuit('heart');
+      state.beamTimer = 34;
+      document.getElementById('dialog-speaker').textContent = '🕊️ GUARDIAN ANGELS SOS // ST. PAULIWE';
+      document.getElementById('dialog-body').textContent =
+        'Simulated #OrangeWeek Escort Active: X2 Guardian Angel & X3 Omas gegen Rechts nodes linked. Safe corridor highlighted toward community support hub.';
+    }
+
+    function cycleDialogue() {
+      state.dialogIndex = (state.dialogIndex + 1) % sosDialogues.length;
+      const d = sosDialogues[state.dialogIndex];
+      document.getElementById('dialog-speaker').textContent = d.speaker;
+      document.getElementById('dialog-body').textContent = d.text;
+    }
+
+    async function toggleARCamera() {
+      const btn = document.getElementById('btn-ar');
+      const vid = document.getElementById('ar-video');
+      if (!state.arActive) {
+        try {
+          if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+            throw new Error('Camera API unavailable');
+          }
+          const stream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: { ideal: 'environment' } },
+            audio: false
+          });
+          vid.srcObject = stream;
+          vid.style.display = 'block';
+          state.arActive = true;
+          btn.classList.add('active');
+          btn.textContent = '📷 CAM AR: ON';
+        } catch (err) {
+          // Graceful fallback to 360° simulated AR mode
+          state.arActive = false;
+          state.autoSweep = true;
+          document.getElementById('btn-sweep').classList.add('active');
+          btn.textContent = '📷 SIM AR (NO CAM)';
+          document.getElementById('dialog-speaker').textContent = 'DOVE AR // SIMULATED FALLBACK';
+          document.getElementById('dialog-body').textContent =
+            'Device camera unavailable or blocked—running 360° panoramic AR simulation with nearby Dove peer detection.';
+        }
+      } else {
+        if (vid.srcObject) {
+          vid.srcObject.getTracks().forEach(t => t.stop());
+          vid.srcObject = null;
+        }
+        vid.style.display = 'none';
+        state.arActive = false;
+        btn.classList.remove('active');
+        btn.textContent = '📷 CAM AR: OFF';
+      }
+    }
+
+    async function toggleGyro() {
+      const btn = document.getElementById('btn-gyro');
+      if (!state.gyroActive) {
+        try {
+          if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+            const perm = await DeviceOrientationEvent.requestPermission();
+            if (perm !== 'granted') throw new Error('Denied');
+          }
+          window.addEventListener('deviceorientation', handleDeviceOrientation);
+          state.gyroActive = true;
+          btn.classList.add('active');
+          btn.textContent = '🧭 GYRO: ON';
+        } catch (e) {
+          btn.textContent = '🧭 GYRO: N/A';
+        }
+      } else {
+        window.removeEventListener('deviceorientation', handleDeviceOrientation);
+        state.gyroActive = false;
+        btn.classList.remove('active');
+        btn.textContent = '🧭 GYRO: OFF';
+      }
+    }
+
+    function handleDeviceOrientation(e) {
+      if (!state.gyroActive || e.alpha === null) return;
+      state.yaw = (360 - e.alpha) % 360;
+      if (e.beta !== null) {
+        state.pitch = Math.max(-30, Math.min(30, (e.beta - 55) * 0.5));
+      }
+    }
+
+    function toggleAutoSweep() {
+      state.autoSweep = !state.autoSweep;
+      state.targetYaw = null;
+      const btn = document.getElementById('btn-sweep');
+      btn.classList.toggle('active', state.autoSweep);
+    }
+
+    /* =========================================================================
+       7. BUNNY-LOG (∞) DRAWER: CARDS, STICKERS & MAP PLACEMENT
+       ========================================================================= */
+    function openSheet(id) {
+      closeSheets();
+      document.getElementById('sheet-' + id).classList.add('open');
+      if (id === 'bunny-log') renderBunnyLog();
+      if (id === 'dev-shell') renderPipelineList();
+    }
+
+    function closeSheets() {
+      document.querySelectorAll('.overlay-sheet').forEach(s => s.classList.remove('open'));
+    }
+
+    function filterBunnyLog(filter) {
+      state.logFilter = filter;
+      document.querySelectorAll('.tab-pill').forEach(t => t.classList.remove('active'));
+      const activeTab = document.getElementById('tab-' + (filter === 'item' ? 'items' : filter));
+      if (activeTab) activeTab.classList.add('active');
+      renderBunnyLog();
+    }
+
+    function updatePinCount() {
+      const el = document.getElementById('pin-count');
+      if (el) el.textContent = userMapPins.length;
+    }
+
+    function renderBunnyLog() {
+      const grid = document.getElementById('bunny-card-grid');
+      if (!grid) return;
+
+      if (state.logFilter === 'pinned') {
+        if (userMapPins.length === 0) {
+          grid.innerHTML = `<div style="color:#94a3b8;font-size:12px;">No cards or stickers pinned to the 360° map yet. Switch to ALL DECK to place one at your current bearing.</div>`;
+          return;
+        }
+        grid.innerHTML = userMapPins.map(pin => `
+          <div class="log-card ${pin.asSticker ? 'uncollected' : ''}">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <span style="font-size:18px;">${pin.icon}</span>
+              <span style="font-size:10px;color:var(--cyan);">${Math.round(pin.yaw)}° ${pin.asSticker ? '• STICKER' : '• CARD'}</span>
+            </div>
+            <div style="font-weight:bold;color:#fff;font-size:12px;">${pin.title}</div>
+            <div class="card-actions">
+              <button class="card-btn" onclick="jumpToPin(${pin.yaw})">➹ LOOK AT PIN</button>
+              <button class="card-btn sticker-mode" onclick="removePin('${pin.id}')">✕ REMOVE</button>
+            </div>
+          </div>
+        `).join('');
+        return;
+      }
+
+      const items = bunnyDeck.filter(entry =>
+        state.logFilter === 'all' ? true : entry.category === state.logFilter
+      );
+
+      grid.innerHTML = items.map(entry => `
+        <div class="log-card ${entry.collected ? '' : 'uncollected'}">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <span style="font-size:20px;">${entry.icon}</span>
+            <span style="font-size:9px;padding:2px 7px;border-radius:999px;border:1px solid ${entry.collected ? 'var(--emerald)' : 'var(--orange)'};color:${entry.collected ? 'var(--emerald)' : 'var(--orange)'};">
+              ${entry.collected ? 'COLLECTED CARD' : 'UNCOLLECTED // STICKER'}
+            </span>
+          </div>
+          <div style="font-weight:bold;color:#fff;font-size:12px;">${entry.title}</div>
+          <div style="font-size:10px;color:var(--cyan);">${entry.role}</div>
+          <div style="font-size:11px;color:#cbd5e1;line-height:1.35;">${entry.detail}</div>
+          <div class="card-actions">
+            <button class="card-btn ${entry.collected ? '' : 'sticker-mode'}" onclick="placeDeckEntryOnMap('${entry.id}')">
+              ${entry.collected ? '📍 PLACE CARD ON MAP' : '🏷️ PLACE AS STICKER'}
+            </button>
+            <button class="card-btn" onclick="jumpToPin(${entry.yaw})">➹ ${entry.yaw}°</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function placeDeckEntryOnMap(entryId) {
+      const entry = bunnyDeck.find(e => e.id === entryId);
+      if (!entry) return;
+      const currentYaw = Math.round(((state.yaw % 360) + 360) % 360);
+      window.UtopiaShell.addMapPin({
+        title: entry.title,
+        icon: entry.icon,
+        yaw: currentYaw,
+        asSticker: !entry.collected
+      });
+      closeSheets();
+      document.getElementById('dialog-speaker').textContent = entry.collected ? '📍 CARD PINNED TO 360° MAP' : '🏷️ STICKER PINNED TO 360° MAP';
+      document.getElementById('dialog-body').textContent =
+        `Placed [${entry.title}] at ${currentYaw}° (${entry.collected ? 'active evidence/ally card' : 'placeholder sticker until item is collected'}).`;
+    }
+
+    function jumpToPin(yaw) {
+      state.targetYaw = yaw;
+      closeSheets();
+    }
+
+    function removePin(pinId) {
+      const idx = userMapPins.findIndex(p => p.id === pinId);
+      if (idx !== -1) userMapPins.splice(idx, 1);
+      updatePinCount();
+      renderBunnyLog();
+    }
+
+    /* =========================================================================
+       8. MAIN ANIMATION LOOP
+       ========================================================================= */
+    function loop() {
+      state.frame++;
+
+      if (state.autoSweep) {
+        state.yaw = (state.yaw + 0.35) % 360;
+      } else if (state.targetYaw !== null) {
+        const diff = angleDiff(state.yaw, state.targetYaw);
+        if (Math.abs(diff) < 0.6) {
+          state.yaw = state.targetYaw;
+          state.targetYaw = null;
+        } else {
+          state.yaw = (state.yaw + diff * 0.12 + 360) % 360;
+        }
+      } else {
+        state.yaw = (state.yaw + state.velYaw + 360) % 360;
+        state.pitch = Math.max(-32, Math.min(32, state.pitch + state.velPitch));
+        state.velYaw *= 0.9;
+        state.velPitch *= 0.88;
+      }
+
+      renderWorld();
+      renderCompass();
+      renderOrb();
+      requestAnimationFrame(loop);
+    }
+
+    selectSuit('heart');
+    loop();
+  </script>
+</body>
+</html>
