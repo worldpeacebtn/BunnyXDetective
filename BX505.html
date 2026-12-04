@@ -1,0 +1,1054 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>⚡ BURNINGXBUNNY 5.0.5 // 2.5D Shelter & JRPG OS</title>
+  <style>
+    /* ----- RESET & THEME VARIABLES ----- */
+    * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    :root {
+      --bg-main: #090716;
+      --glass-bg: rgba(16, 13, 38, 0.88);
+      --glass-border: #56429e;
+      --accent-primary: #b84dff;
+      --accent-secondary: #00f0ff;
+      --accent-pink: #ff4fd8;
+      --accent-warn: #ff7b00;
+      --text-main: #eef0ff;
+      --text-muted: #9c96ce;
+      --icon-size: 56px;
+      --novel-height: 112px;
+      --novel-radius: 18px;
+      --portrait-size: 76px;
+    }
+
+    body.mode-dystopia {
+      --bg-main: #150408;
+      --glass-bg: rgba(34, 8, 14, 0.92);
+      --glass-border: #a32640;
+      --accent-primary: #ff2a55;
+      --accent-secondary: #ff7b00;
+      --text-main: #ffe6eb;
+      --text-muted: #c98290;
+    }
+
+    body.fx-neon { filter: saturate(1.42) contrast(1.1); }
+    body.zoom-accessible { font-size: 118%; }
+
+    /* Game Mode hides dev/edit controls for pure gameplay */
+    body.pure-game-mode .edit-only { display: none !important; }
+
+    body {
+      background: radial-gradient(circle at 20% 15%, #20124d 0%, var(--bg-main) 72%);
+      color: var(--text-main);
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, monospace;
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    @keyframes holoFlicker {
+      0%, 100% { opacity: 0.96; filter: drop-shadow(0 0 8px var(--accent-secondary)); transform: translate(0,0); }
+      49% { opacity: 0.92; filter: drop-shadow(0 0 14px var(--accent-pink)) hue-rotate(16deg); }
+      50% { opacity: 0.74; transform: translate(-2px, 1px) skewX(-2deg); }
+      52% { opacity: 0.98; transform: translate(2px, -1px) skewX(2deg); }
+    }
+    .holo-glitch { animation: holoFlicker 3s infinite; }
+
+    /* ----- TOP HUD BAR ----- */
+    #topHud {
+      position: fixed; top: 0; left: 0; right: 0; height: 38px; z-index: 15000;
+      background: rgba(10, 9, 28, 0.94); backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--glass-border);
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 10px; font-size: 0.72rem;
+    }
+    .top-group { display: flex; gap: 5px; align-items: center; overflow-x: auto; }
+    .pill-btn {
+      background: linear-gradient(90deg, var(--accent-primary), var(--accent-secondary));
+      color: #050510; border: none; border-radius: 12px; padding: 4px 9px;
+      font-weight: 800; font-size: 0.66rem; cursor: pointer; touch-action: manipulation; white-space: nowrap;
+    }
+    .hud-chip {
+      background: rgba(255,255,255,0.08); color: var(--text-main);
+      border: 1px solid var(--glass-border); border-radius: 12px;
+      padding: 4px 8px; font-size: 0.65rem; cursor: pointer; touch-action: manipulation; white-space: nowrap;
+    }
+
+    /* ----- LEFT & RIGHT RAILS ----- */
+    #leftHud, #rightHud {
+      position: fixed; top: 38px; bottom: calc(var(--novel-height) + 46px); width: 50px; z-index: 12000;
+      background: var(--glass-bg); backdrop-filter: blur(10px);
+      display: flex; flex-direction: column; align-items: center;
+      padding: 6px 2px; gap: 6px; overflow-y: auto;
+    }
+    #leftHud { left: 0; border-right: 1px solid var(--glass-border); }
+    #rightHud { right: 0; border-left: 1px solid var(--glass-border); }
+    .side-btn {
+      background: #1a183b; border: 1px solid var(--glass-border); color: var(--text-main);
+      border-radius: 13px; width: 36px; height: 36px; cursor: pointer;
+      font-size: 1rem; display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0; touch-action: manipulation;
+    }
+    .side-btn:active { transform: scale(0.92); background: var(--accent-primary); color: #000; }
+
+    /* ----- MAIN SCROLLABLE WORKSPACE ----- */
+    #desktop {
+      position: fixed; left: 50px; right: 50px; top: 38px;
+      bottom: calc(var(--novel-height) + 46px);
+      overflow-y: auto; overflow-x: hidden; padding: 10px; z-index: 1;
+      touch-action: pan-y;
+    }
+
+    .hud-card {
+      background: var(--glass-bg); border: 1px solid var(--glass-border);
+      border-radius: 16px; padding: 11px; margin-bottom: 12px;
+    }
+    .card-title-row {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 8px; font-size: 0.8rem; font-weight: 800; color: var(--accent-secondary);
+      flex-wrap: wrap; gap: 6px;
+    }
+
+    /* ----- 2.5D ISOMETRIC HOTEL & SHELTER CANVAS ----- */
+    .iso-stage-wrap {
+      position: relative; width: 100%; border-radius: 14px; overflow: hidden;
+      border: 1px solid var(--accent-secondary); background: #070614;
+    }
+    #isoCanvas {
+      width: 100%; height: 270px; display: block; cursor: pointer; touch-action: manipulation;
+    }
+    .iso-hud-overlay {
+      position: absolute; top: 8px; left: 8px; right: 8px;
+      display: flex; justify-content: space-between; pointer-events: none; font-size: 0.66rem;
+    }
+    .iso-badge {
+      background: rgba(9, 7, 22, 0.85); border: 1px solid var(--glass-border);
+      padding: 3px 8px; border-radius: 10px; color: var(--accent-secondary); font-weight: 700;
+    }
+
+    /* Role Selector & Command Bar */
+    .role-strip {
+      display: flex; gap: 5px; flex-wrap: wrap; margin: 8px 0;
+    }
+    .role-btn {
+      padding: 5px 8px; border-radius: 10px; border: 1px solid var(--glass-border);
+      background: rgba(255,255,255,0.06); color: var(--text-main);
+      font-size: 0.66rem; font-weight: 700; cursor: pointer; touch-action: manipulation;
+    }
+    .role-btn.active {
+      background: linear-gradient(90deg, var(--accent-primary), var(--accent-secondary));
+      color: #050510; border-color: transparent;
+    }
+
+    /* Social Media Feed for Shelter Residents & Team */
+    .social-feed-list {
+      display: flex; flex-direction: column; gap: 7px; max-height: 210px; overflow-y: auto; margin-top: 8px;
+    }
+    .social-post {
+      background: rgba(0, 0, 0, 0.42); border: 1px solid var(--glass-border);
+      border-radius: 12px; padding: 8px; font-size: 0.73rem;
+    }
+    .social-post-head {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 3px; font-size: 0.68rem; color: var(--accent-secondary); font-weight: 700;
+    }
+    .role-tag {
+      padding: 1px 6px; border-radius: 8px; font-size: 0.6rem;
+      background: rgba(184, 77, 255, 0.25); color: #fff;
+    }
+
+    /* ----- IPHONE REPO FOLDERS & CATEYE ITEMS ----- */
+    .folder-grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(var(--icon-size) + 24px), 1fr));
+      gap: 10px;
+    }
+    .ios-folder {
+      display: flex; flex-direction: column; align-items: center; cursor: pointer;
+      padding: 5px; border-radius: 14px; background: rgba(255,255,255,0.04);
+      border: 1px solid transparent; touch-action: manipulation;
+    }
+    .ios-folder:hover { border-color: var(--accent-secondary); background: rgba(184,77,255,0.14); }
+    .ios-folder-box {
+      width: var(--icon-size); height: var(--icon-size); border-radius: 15px;
+      background: rgba(24, 20, 56, 0.9); border: 1px solid var(--glass-border);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.5rem; position: relative; margin-bottom: 4px; overflow: hidden;
+    }
+    .ios-folder-box img { width: 100%; height: 100%; object-fit: contain; }
+    .count-badge {
+      position: absolute; top: 2px; right: 2px; background: var(--accent-primary);
+      color: #050510; font-size: 0.58rem; font-weight: 800; padding: 1px 5px; border-radius: 8px;
+    }
+    .ios-label {
+      font-size: 0.66rem; font-weight: 600; text-align: center;
+      max-width: calc(var(--icon-size) + 20px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+
+    /* ----- FLOATING WINDOW WITH FULL-WINDOW MODE & SHARE BUTTON ----- */
+    .window {
+      position: fixed; top: 52px; left: 56px; width: calc(100% - 112px); max-width: 720px;
+      height: 64vh; background: var(--glass-bg); backdrop-filter: blur(14px);
+      border: 1px solid var(--accent-secondary); border-radius: 16px;
+      box-shadow: 0 12px 45px rgba(0,0,0,0.92); display: flex; flex-direction: column;
+      overflow: hidden; z-index: 25000; resize: both; transition: all 0.2s ease;
+    }
+    .window.full-window {
+      top: 38px !important; left: 0 !important; width: 100vw !important;
+      max-width: 100vw !important; height: calc(100vh - 38px) !important;
+      border-radius: 0 !important; z-index: 35000 !important;
+    }
+    .window-header {
+      display: flex; align-items: center; justify-content: space-between;
+      background: rgba(22, 18, 60, 0.96); padding: 7px 11px;
+      border-bottom: 1px solid var(--glass-border); cursor: grab;
+      font-size: 0.76rem; font-weight: 700; touch-action: none; gap: 6px;
+    }
+    .window-content { flex: 1; display: flex; flex-direction: column; overflow: hidden; background: #070512; }
+    .window-content iframe { width: 100%; height: 100%; border: none; background: #070512; }
+
+    /* ----- CUSTOMIZABLE RPG VISUAL NOVEL BOX ----- */
+    #rpgNovelBox {
+      position: fixed; bottom: 42px; left: 52px; right: 52px;
+      height: var(--novel-height);
+      background: rgba(14, 11, 36, 0.95); backdrop-filter: blur(14px);
+      border: 2px solid var(--accent-primary); border-radius: var(--novel-radius);
+      padding: 8px 12px; z-index: 12500;
+      display: flex; align-items: center; gap: 10px;
+      box-shadow: 0 0 26px rgba(184, 77, 255, 0.4);
+    }
+    #rpgNovelBox.style-cyber { border-style: double; border-width: 3px; border-color: var(--accent-secondary); }
+    #rpgNovelBox.style-minimal { background: rgba(8, 8, 18, 0.85); border-width: 1px; }
+
+    #novelPortrait {
+      width: var(--portrait-size); height: var(--portrait-size); flex-shrink: 0;
+      border-radius: 14px; background: rgba(0,0,0,0.35);
+      border: 1px solid var(--accent-secondary);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 2.4rem; overflow: hidden; cursor: pointer;
+    }
+    #novelPortrait img { width: 100%; height: 100%; object-fit: contain; }
+    .novel-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; height: 100%; }
+    .novel-head {
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 0.76rem; font-weight: 800; color: var(--accent-secondary);
+    }
+    #novelDialogueText {
+      font-size: 0.8rem; line-height: 1.32; color: var(--text-main);
+      overflow-y: auto; flex: 1;
+    }
+
+    /* ----- MODALS ----- */
+    .glass-modal {
+      display: none; position: fixed; inset: 0; z-index: 32000;
+      background: rgba(5, 4, 15, 0.8); backdrop-filter: blur(8px);
+      align-items: center; justify-content: center; padding: 12px;
+    }
+    .glass-modal.active { display: flex; }
+    .glass-modal-card {
+      background: var(--glass-bg); border: 1px solid var(--accent-secondary);
+      border-radius: 20px; padding: 14px; width: 100%; max-width: 580px;
+      max-height: 84vh; overflow-y: auto;
+    }
+    .modal-head {
+      display: flex; justify-content: space-between; align-items: center;
+      border-bottom: 1px solid var(--glass-border); padding-bottom: 8px; margin-bottom: 10px;
+    }
+
+    /* ----- BOTTOM DOCK ----- */
+    #dockBar {
+      position: fixed; bottom: 0; left: 50px; right: 50px; height: 40px;
+      background: rgba(10, 9, 28, 0.95); border-top: 1px solid var(--glass-border);
+      z-index: 12000; display: flex; align-items: center; justify-content: center; gap: 10px;
+    }
+    .dock-item {
+      width: 32px; height: 32px; border-radius: 9px;
+      background: #1a183b; border: 1px solid var(--glass-border);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.05rem; cursor: pointer; touch-action: manipulation;
+    }
+    .orange-alert {
+      background: rgba(255, 123, 0, 0.16); border: 1px solid #ff7b00;
+      border-left: 4px solid #ff7b00; border-radius: 10px;
+      padding: 8px; font-size: 0.7rem; color: #ffd8b0; margin-bottom: 8px;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- TOP HUD BAR -->
+  <div id="topHud">
+    <div style="font-weight:800; color:var(--accent-secondary);">🐰 BURNINGXBUNNY 5.0.5</div>
+    <div class="top-group">
+      <button class="pill-btn" id="gameModeBtn" onclick="togglePureGameMode()">🎮 Game Mode: OFF</button>
+      <button class="hud-chip" onclick="openCustomizerModal()">🎨 UI Style</button>
+      <button class="hud-chip" onclick="document.body.classList.toggle('zoom-accessible')">🔍 Zoom</button>
+      <button class="hud-chip" onclick="document.body.classList.toggle('mode-dystopia')">⚡ Utopia/Dystopia</button>
+    </div>
+  </div>
+
+  <!-- LEFT RAIL -->
+  <div id="leftHud">
+    <button class="side-btn" onclick="openCateyeModal()" title="BunnyXDetective/0 Items & Cutout">👁️</button>
+    <button class="side-btn" onclick="fetchAllRepos()" title="Sync All Repositories">🔄</button>
+    <button class="side-btn" onclick="openAppWindow('https://www.foerdernundwohnen.de/wohnen/obdachlose/winternotprogramm/', '🏢 F&W Winternotprogramm', false)" title="F&W Info">🏢</button>
+    <button class="side-btn edit-only" onclick="document.getElementById('multiFileInput').click()" title="Upload PNG/GLB/Files">📤</button>
+    <input type="file" id="multiFileInput" style="display:none" multiple />
+  </div>
+
+  <!-- RIGHT RAIL -->
+  <div id="rightHud">
+    <button class="side-btn edit-only" onclick="openCustomizerModal()" title="Customize Icons & Textbox">🎛️</button>
+    <button class="side-btn" onclick="clipToNotes()" title="Cat Clip to Notes">🐱</button>
+    <button class="side-btn" onclick="shareCurrentState()" title="Share / Copy Snapshot">🔗</button>
+    <button class="side-btn edit-only" onclick="downloadCustomBuild()" title="Download HTML with Embedded Items">📥</button>
+  </div>
+
+  <!-- MAIN WORKSPACE -->
+  <div id="desktop">
+
+    <!-- 1. 2.5D ISOMETRIC HOTEL & SHELTER SIMULATION (CHÂU-UND-LÂN-STRASSE 6) -->
+    <div class="hud-card">
+      <div class="card-title-row">
+        <span>🏨 2.5D SHELTER SIM // F&W BILLWERDER-MOORFLEET (300 PLACES)</span>
+        <span id="simMetricsTag" style="font-size:0.68rem; color:#00e676;">24/7 UTOPIA · €24.3k Heat · 8% Mold</span>
+      </div>
+
+      <div class="orange-alert">
+        ⚠️ <strong>EMPIRICAL RESEARCH NOTICE:</strong> Baseline reflects <strong>Châu-und-Lân-Straße 6</strong> (300 sleeping places, Nov 1–Mar 31 = 151 days, standard 17:00–9:30 vs. 24/7 access). Missing longitudinal health records mean chronic illness and mortality projections are modeled estimates.
+      </div>
+
+      <!-- Playable Role & Shelter Hierarchy Switcher -->
+      <div class="role-strip">
+        <button class="role-btn active" onclick="setPlayerRole('resident', this)">📱 Resident (Guest Phone)</button>
+        <button class="role-btn" onclick="setPlayerRole('guardian', this)">🛡️ Guardian Security</button>
+        <button class="role-btn" onclick="setPlayerRole('social', this)">🤝 Social Worker</button>
+        <button class="role-btn" onclick="setPlayerRole('cleaner', this)">🧹 Cleaner / HVAC</button>
+        <button class="role-btn edit-only" onclick="setPlayerRole('admin', this)">👑 Admin / Dev</button>
+      </div>
+
+      <!-- 2.5D Isometric Canvas -->
+      <div class="iso-stage-wrap">
+        <canvas id="isoCanvas" width="760" height="270"></canvas>
+        <div class="iso-hud-overlay">
+          <span class="iso-badge" id="isoSelectedZone">📍 Zone: Intake & Locker Lobby (Tap any room to move/dispatch)</span>
+          <span class="iso-badge" id="isoAuthBadge">Authority: Resident Device</span>
+        </div>
+      </div>
+
+      <!-- Direct Command / Resident Request Bar -->
+      <div style="display:flex; gap:6px; margin-top:8px; flex-wrap:wrap;">
+        <input type="text" id="commandInput" placeholder="Resident phone request or Guardian/Cleaner order..." style="flex:1; min-width:180px; padding:6px 10px; border-radius:10px; border:1px solid var(--glass-border); background:#080614; color:#fff; font-size:0.74rem;" />
+        <button class="pill-btn" onclick="sendShelterAction()">📨 Send / Dispatch</button>
+        <button class="hud-chip" onclick="toggleHeatingMode()">🌡️ Toggle Lv.3 / Lv.5</button>
+      </div>
+
+      <!-- Social Media-Style Live Shelter Feed -->
+      <div class="social-feed-list" id="shelterFeed"></div>
+    </div>
+
+    <!-- 2. CATEYE USABLE ITEMS FROM BunnyXDetective/0 (.png, .glb, custom uploads) -->
+    <div class="hud-card">
+      <div class="card-title-row">
+        <span>👁️ CATEYE PLAYABLE CHARACTERS & ITEMS (BunnyXDetective/0)</span>
+        <div style="display:flex; gap:5px;">
+          <button class="hud-chip edit-only" onclick="document.getElementById('multiFileInput').click()">+ Upload PNG/GLB</button>
+          <button class="hud-chip" onclick="openCateyeModal()">✂️ Cutout & Equip</button>
+        </div>
+      </div>
+      <div class="folder-grid" id="cateyeQuickGrid"></div>
+    </div>
+
+    <!-- 3. ALL GITHUB REPOSITORIES AS IPHONE FOLDERS -->
+    <div class="hud-card">
+      <div class="card-title-row">
+        <span>📱 ALL REPOSITORIES AS FOLDERS (worldpeacebtn)</span>
+        <span id="repoCountLabel" style="font-size:0.68rem;">Syncing...</span>
+      </div>
+      <div class="folder-grid" id="allReposGrid"></div>
+    </div>
+
+  </div>
+
+  <!-- CUSTOMIZABLE JRPG VISUAL NOVEL BOX -->
+  <div id="rpgNovelBox">
+    <div id="novelPortrait" class="holo-glitch" onclick="cyclePlayableCharacter()" title="Tap to switch playable character">🐰</div>
+    <div class="novel-body">
+      <div class="novel-head">
+        <span id="novelCharTitle">🐰 M0uZ3 · LVL 05 SHELTER DETECTIVE</span>
+        <div style="display:flex; gap:4px;">
+          <button class="hud-chip" onclick="cyclePlayableCharacter()">🔄 Swap Char</button>
+          <button class="pill-btn" onclick="clipToNotes()">🐱 CLIP</button>
+        </div>
+      </div>
+      <div id="novelDialogueText">
+        "Tap any room in the 2.5D Moorfleet hotel above to move your character or dispatch Guardians & Cleaners! All BunnyXDetective/0 items and repositories are ready."
+      </div>
+    </div>
+  </div>
+
+  <!-- BOTTOM DOCK -->
+  <div id="dockBar">
+    <div class="dock-item" onclick="openRepoFolder('Ai')" title="Ai Folder">⚡</div>
+    <div class="dock-item" onclick="openRepoFolder('GameHUD')" title="GameHUD Folder">⚔️</div>
+    <div class="dock-item" onclick="openRepoFolder('BunnyXDetective')" title="BunnyXDetective Folder">🐰</div>
+    <div class="dock-item" onclick="openCateyeModal()" title="CATeye Cutout Studio">✂️</div>
+    <div class="dock-item" onclick="shareCurrentState()" title="Share Snapshot">🔗</div>
+  </div>
+
+  <!-- FOLDER CONTENTS MODAL -->
+  <div class="glass-modal" id="folderModal">
+    <div class="glass-modal-card">
+      <div class="modal-head">
+        <strong id="folderModalTitle" style="color:var(--accent-secondary);">📁 Repository Apps</strong>
+        <button class="hud-chip" onclick="document.getElementById('folderModal').classList.remove('active')">✕ Close</button>
+      </div>
+      <div class="folder-grid" id="folderAppsList"></div>
+    </div>
+  </div>
+
+  <!-- CATEYE CUTOUT & ITEM STUDIO MODAL -->
+  <div class="glass-modal" id="cateyeModal">
+    <div class="glass-modal-card">
+      <div class="modal-head">
+        <strong style="color:var(--accent-secondary);">👁️ CATEYE CHARACTER & ITEM STUDIO (PNG / GLB / CUTOUT)</strong>
+        <button class="hud-chip" onclick="document.getElementById('cateyeModal').classList.remove('active')">✕ Close</button>
+      </div>
+      <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:10px;">
+        <canvas id="cutoutCanvas" width="120" height="120" style="border-radius:14px; border:1px dashed var(--accent-secondary); background:#13102b;"></canvas>
+        <div style="flex:1; min-width:190px; display:flex; flex-direction:column; gap:6px;">
+          <input type="text" id="itemNameInput" value="M0uZ3" placeholder="Character / Item Name" style="padding:6px; border-radius:8px; border:1px solid var(--glass-border); background:#080614; color:#fff;" />
+          <label style="font-size:0.68rem;">Cutout Tolerance:
+            <input type="range" id="cutoutTolRange" min="0" max="140" value="45" style="width:100%;" oninput="processSprite()" />
+          </label>
+          <select id="filterSelect" onchange="processSprite()" style="padding:6px; border-radius:8px; border:1px solid var(--glass-border); background:#080614; color:#fff;">
+            <option value="holo">✨ Holo Glitch + Flicker</option>
+            <option value="neon">🌈 Cyber Neon</option>
+            <option value="pixel">👾 Pixelated Retro</option>
+            <option value="dystopia">🩸 Red Dystopia</option>
+            <option value="clean">📷 Clean Cutout</option>
+          </select>
+          <div style="display:flex; gap:5px; flex-wrap:wrap;">
+            <button class="hud-chip" onclick="document.getElementById('multiFileInput').click()">📤 Upload PNG/GLB</button>
+            <button class="pill-btn" onclick="equipCurrentSprite()">🎭 Play as Character</button>
+            <button class="hud-chip" onclick="addCurrentToLibrary()">💾 Save Item</button>
+          </div>
+        </div>
+      </div>
+      <div class="folder-grid" id="cateyeModalGrid"></div>
+    </div>
+  </div>
+
+  <!-- UI & TEXTBOX CUSTOMIZER MODAL -->
+  <div class="glass-modal" id="customizerModal">
+    <div class="glass-modal-card">
+      <div class="modal-head">
+        <strong style="color:var(--accent-secondary);">🎛️ LAYOUT, ICON SIZE & NOVEL TEXTBOX DESIGNER</strong>
+        <button class="hud-chip" onclick="document.getElementById('customizerModal').classList.remove('active')">✕ Close</button>
+      </div>
+      <div style="display:flex; flex-direction:column; gap:10px; font-size:0.74rem;">
+        <label>Icon & Folder Size:
+          <input type="range" min="44" max="86" value="56" style="width:100%;" oninput="document.documentElement.style.setProperty('--icon-size', this.value + 'px')" />
+        </label>
+        <label>RPG Textbox Height:
+          <input type="range" min="86" max="190" value="112" style="width:100%;" oninput="document.documentElement.style.setProperty('--novel-height', this.value + 'px')" />
+        </label>
+        <label>Character Portrait Size:
+          <input type="range" min="54" max="125" value="76" style="width:100%;" oninput="document.documentElement.style.setProperty('--portrait-size', this.value + 'px')" />
+        </label>
+        <label>Novel Textbox Style:
+          <select onchange="setNovelBoxStyle(this.value)" style="width:100%; padding:6px; border-radius:8px; background:#080614; color:#fff; border:1px solid var(--glass-border);">
+            <option value="default">💜 Meta Purple Glass</option>
+            <option value="cyber">💠 Double Neon Cyan Frame</option>
+            <option value="minimal">🖤 Sleek Translucent HUD</option>
+          </select>
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <script id="embeddedPayload" type="application/json">
+    { "activeCharIdx": 0, "items": [], "notes": [] }
+  </script>
+
+  <script>
+    const GH_USER = 'worldpeacebtn';
+    let allReposMap = {};
+    let currentRole = 'resident';
+    let isDystopiaHeat = false;
+    let activeImage = null;
+    let processedDataUrl = '';
+    let activeUploadName = 'M0uZ3.png';
+
+    // Default playable characters + BunnyXDetective/0 items
+    let playableItems = [
+      { name: 'M0uZ3', type: 'emoji', icon: '🐰', url: '', roleDesc: 'Shelter Detective & Air Monitor' },
+      { name: 'Fox', type: 'emoji', icon: '🦊', url: '', roleDesc: 'System Auditor & Budget Analyst' }
+    ];
+    let activeCharIndex = 0;
+
+    try {
+      const saved = JSON.parse(localStorage.getItem('bxb_25d_v505') || 'null');
+      if (saved && Array.isArray(saved.items) && saved.items.length) {
+        playableItems = saved.items;
+        activeCharIndex = saved.activeCharIdx || 0;
+      }
+    } catch (e) {}
+
+    // ===== 1. 2.5D ISOMETRIC HOTEL & SHELTER ENGINE (CHÂU-UND-LÂN-STRASSE 6) =====
+    const isoCanvas = document.getElementById('isoCanvas');
+    const ictx = isoCanvas.getContext('2d');
+
+    const rooms = [
+      { id: 'lobby', name: 'Intake & Lockers', x: 210, y: 125, w: 110, h: 65, color: '#281d5c', status: 'Open 24/7' },
+      { id: 'dormA', name: 'Dorm Wing A (150p)', x: 350, y: 75, w: 120, h: 70, color: '#1e355e', status: 'Valves Lv.3' },
+      { id: 'dormB', name: 'Dorm Wing B (150p)', x: 495, y: 125, w: 120, h: 70, color: '#242f59', status: 'Valves Lv.3' },
+      { id: 'bath',  name: 'Showers & Hygiene', x: 350, y: 175, w: 115, h: 60, color: '#1b4752', status: 'Clean' }
+    ];
+
+    const actors = [
+      { id: 'player', label: 'You', icon: '🐰', x: 255, y: 150, tx: 255, ty: 150, color: '#00f0ff' },
+      { id: 'sec', label: 'Guardian', icon: '🛡️', x: 230, y: 140, tx: 230, ty: 140, color: '#b84dff' },
+      { id: 'clean', label: 'Cleaner/Tech', icon: '🧹', x: 390, y: 195, tx: 390, ty: 195, color: '#00e676' },
+      { id: 'soc', label: 'Social Care', icon: '🤝', x: 395, y: 105, tx: 395, ty: 105, color: '#ffd700' }
+    ];
+
+    let selectedRoom = rooms[0];
+
+    function drawIsoTile(cx, cy, w, h, fill, stroke, label, sub) {
+      ictx.save();
+      ictx.beginPath();
+      ictx.moveTo(cx, cy - h / 2);
+      ictx.lineTo(cx + w / 2, cy);
+      ictx.lineTo(cx, cy + h / 2);
+      ictx.lineTo(cx - w / 2, cy);
+      ictx.closePath();
+      ictx.fillStyle = fill;
+      ictx.fill();
+      ictx.lineWidth = 2;
+      ictx.strokeStyle = stroke;
+      ictx.stroke();
+
+      // 2.5D Extruded Left & Right Base Walls
+      const depth = 16;
+      ictx.beginPath();
+      ictx.moveTo(cx - w / 2, cy);
+      ictx.lineTo(cx, cy + h / 2);
+      ictx.lineTo(cx, cy + h / 2 + depth);
+      ictx.lineTo(cx - w / 2, cy + depth);
+      ictx.closePath();
+      ictx.fillStyle = 'rgba(10, 8, 25, 0.78)';
+      ictx.fill();
+      ictx.stroke();
+
+      ictx.beginPath();
+      ictx.moveTo(cx + w / 2, cy);
+      ictx.lineTo(cx, cy + h / 2);
+      ictx.lineTo(cx, cy + h / 2 + depth);
+      ictx.lineTo(cx + w / 2, cy + depth);
+      ictx.closePath();
+      ictx.fillStyle = 'rgba(18, 14, 42, 0.85)';
+      ictx.fill();
+      ictx.stroke();
+
+      ictx.fillStyle = '#eef0ff';
+      ictx.font = 'bold 11px monospace';
+      ictx.textAlign = 'center';
+      ictx.fillText(label, cx, cy - 3);
+      ictx.fillStyle = isDystopiaHeat ? '#ff7b00' : '#00f0ff';
+      ictx.font = '10px monospace';
+      ictx.fillText(sub, cx, cy + 10);
+      ictx.restore();
+    }
+
+    function renderIsoLoop() {
+      ictx.clearRect(0, 0, isoCanvas.width, isoCanvas.height);
+
+      // Subtle cyber grid floor
+      ictx.strokeStyle = 'rgba(184, 77, 255, 0.12)';
+      ictx.lineWidth = 1;
+      for (let gx = 40; gx < isoCanvas.width; gx += 40) {
+        ictx.beginPath(); ictx.moveTo(gx, 0); ictx.lineTo(gx, isoCanvas.height); ictx.stroke();
+      }
+
+      // Draw 2.5D rooms
+      rooms.forEach(r => {
+        const isSel = selectedRoom && selectedRoom.id === r.id;
+        const fill = isDystopiaHeat && r.id.startsWith('dorm') ? '#4a1420' : r.color;
+        const stroke = isSel ? '#00f0ff' : (isDystopiaHeat ? '#ff2a55' : '#7b5cff');
+        const statusText = isDystopiaHeat && r.id.startsWith('dorm') ? 'Lv.5 + Open Win!' : r.status;
+        drawIsoTile(r.x, r.y, r.w, r.h, fill, stroke, r.name, statusText);
+      });
+
+      // Move & draw actors smoothly
+      actors.forEach(a => {
+        a.x += (a.tx - a.x) * 0.12;
+        a.y += (a.ty - a.y) * 0.12;
+        ictx.font = '20px sans-serif';
+        ictx.textAlign = 'center';
+        ictx.fillText(a.icon, a.x, a.y);
+        ictx.font = 'bold 9px monospace';
+        ictx.fillStyle = a.color;
+        ictx.fillText(a.label, a.x, a.y + 12);
+      });
+
+      requestAnimationFrame(renderIsoLoop);
+    }
+
+    isoCanvas.addEventListener('click', e => {
+      const rect = isoCanvas.getBoundingClientRect();
+      const clickX = (e.clientX - rect.left) * (isoCanvas.width / rect.width);
+      const clickY = (e.clientY - rect.top) * (isoCanvas.height / rect.height);
+
+      let hit = rooms[0];
+      let bestDist = Infinity;
+      rooms.forEach(r => {
+        const d = Math.hypot(clickX - r.x, clickY - r.y);
+        if (d < bestDist) { bestDist = d; hit = r; }
+      });
+      selectedRoom = hit;
+      document.getElementById('isoSelectedZone').textContent = `📍 Zone: ${hit.name} (${hit.status})`;
+
+      // Move actor based on active role
+      if (currentRole === 'resident') {
+        actors[0].tx = hit.x; actors[0].ty = hit.y;
+        document.getElementById('novelDialogueText').textContent =
+          `"You walked to [${hit.name}]. From your resident phone, you can request fresh bedding, report a cold draft, or ask for 24/7 daytime access."`;
+      } else if (currentRole === 'guardian') {
+        actors[1].tx = hit.x - 16; actors[1].ty = hit.y;
+        addFeedPost('🛡️ Guardian Security', 'Security Team', `Patrolling [${hit.name}] — checking doors & resident safety.`);
+      } else if (currentRole === 'cleaner') {
+        actors[2].tx = hit.x + 16; actors[2].ty = hit.y;
+        hit.status = 'Clean · Lv.3';
+        addFeedPost('🧹 Cleaner / HVAC', 'Facility Ops', `Completed hygiene & radiator balancing (Lv.3) in [${hit.name}].`);
+      } else {
+        actors[3].tx = hit.x; actors[3].ty = hit.y - 10;
+        addFeedPost('👑 Care & Admin', 'Shelter Ops', `Coordinating support & 24/7 access protocol at [${hit.name}].`);
+      }
+    });
+
+    // ===== 2. SHELTER SOCIAL MEDIA FEED & HIERARCHY =====
+    const feedPosts = [
+      { author: 'Resident #114 (Phone App)', role: 'Guest Device', text: 'Window in Dorm Wing A was stuck open while radiator ran on 5—room got freezing & damp. Requesting HVAC check!' },
+      { author: '🤝 Social Care Desk', role: 'Staff Team', text: 'Evening meal, fresh bedding & S21 shuttle info posted. Advocating for 24/7 daytime access so guests can rest safely.' },
+      { author: '🛡️ Guardian Security', role: 'Security Channel', text: 'All lockers & accessible entrances at Châu-und-Lân-Straße 6 verified clear.' }
+    ];
+
+    function renderShelterFeed() {
+      document.getElementById('shelterFeed').innerHTML = feedPosts.map(p => `
+        <div class="social-post">
+          <div class="social-post-head">
+            <span>${p.author}</span>
+            <span class="role-tag">${p.role}</span>
+          </div>
+          <div>${p.text}</div>
+        </div>
+      `).join('');
+    }
+
+    function addFeedPost(author, role, text) {
+      feedPosts.unshift({ author, role, text });
+      renderShelterFeed();
+    }
+
+    function setPlayerRole(role, btn) {
+      currentRole = role;
+      document.querySelectorAll('.role-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      const authLabels = {
+        resident: 'Authority: Resident Phone (Direct Requests Only)',
+        guardian: 'Authority: Guardian Security Dispatch',
+        social: 'Authority: Social Care & Case Support',
+        cleaner: 'Authority: Cleaner & HVAC Maintenance',
+        admin: 'Authority: Full System & Dev Override'
+      };
+      document.getElementById('isoAuthBadge').textContent = authLabels[role];
+    }
+
+    function sendShelterAction() {
+      const inp = document.getElementById('commandInput');
+      const msg = inp.value.trim();
+      if (!msg) return;
+      const roleMeta = {
+        resident: ['📱 Resident (You)', 'Guest Phone Request'],
+        guardian: ['🛡️ Guardian Unit', 'Security Order'],
+        social: ['🤝 Social Worker', 'Care Coordination'],
+        cleaner: ['🧹 Cleaner / Tech', 'Maintenance Task'],
+        admin: ['👑 Admin / Dev', 'System Directive']
+      }[currentRole];
+      addFeedPost(roleMeta[0], roleMeta[1], `[${selectedRoom.name}] ${msg}`);
+      inp.value = '';
+    }
+
+    function toggleHeatingMode() {
+      isDystopiaHeat = !isDystopiaHeat;
+      document.body.classList.toggle('mode-dystopia', isDystopiaHeat);
+      document.getElementById('simMetricsTag').textContent = isDystopiaHeat
+        ? 'DYSTOPIA LV.5 · €118k+ Waste · 82% Mold Risk'
+        : '24/7 UTOPIA · €24.3k Heat · 8% Mold';
+      document.getElementById('simMetricsTag').style.color = isDystopiaHeat ? '#ff2a55' : '#00e676';
+      addFeedPost('🌡️ HVAC Telemetry', 'Building Sensor', isDystopiaHeat
+        ? 'ALERT: Radiators pushed to Lv.5 with windows open 10+ hrs! Condensation & mold risk spiking.'
+        : 'OPTIMAL: Radiators balanced at Lv.2.5–3.5 with 5-min Stoßlüften cycles.');
+    }
+
+    // ===== 3. FETCH ALL REPOSITORIES OF worldpeacebtn & BunnyXDetective/0 ITEMS =====
+    async function fetchAllRepos() {
+      const label = document.getElementById('repoCountLabel');
+      label.textContent = 'Syncing...';
+      try {
+        const res = await fetch(`https://github.com{GH_USER}/repos?per_page=100`);
+        if (!res.ok) throw new Error('API limit');
+        const repos = await res.json();
+        allReposMap = {};
+
+        for (const r of repos) {
+          const rName = r.name;
+          const branch = r.default_branch || 'main';
+          const cRes = await fetch(`https://github.com{GH_USER}/${rName}/contents`);
+          let htmlFiles = [];
+          if (cRes.ok) {
+            const items = await cRes.json();
+            if (Array.isArray(items)) {
+              htmlFiles = items
+                .filter(f => f.type === 'file' && f.name.toLowerCase().endsWith('.html'))
+                .map(f => ({
+                  name: f.name.replace(/\.html$/i, ''),
+                  rawUrl: `https://githubusercontent.com{GH_USER}/${rName}/${branch}/${f.path}`
+                }));
+
+              // Fetch all usable items from BunnyXDetective/0 (.png, .glb, etc.)
+              if (rName === 'BunnyXDetective') {
+                const subRes = await fetch(`https://github.com{GH_USER}/BunnyXDetective/contents/0`);
+                if (subRes.ok) {
+                  const subItems = await subRes.json();
+                  if (Array.isArray(subItems)) {
+                    subItems.filter(x => x.type === 'file').forEach(x => {
+                      const raw = `https://githubusercontent.com{GH_USER}/BunnyXDetective/${branch}/${x.path}`;
+                      const isGlb = /\.glb$/i.test(x.name);
+                      const isImg = /\.(png|jpg|jpeg|gif|webp|svg)$/i.test(x.name);
+                      if (!playableItems.some(p => p.url === raw)) {
+                        playableItems.push({
+                          name: x.name.replace(/\.[^/.]+$/, ''),
+                          type: isGlb ? 'glb' : (isImg ? 'image' : 'file'),
+                          icon: isGlb ? '🧊' : '🖼️',
+                          url: raw,
+                          roleDesc: isGlb ? '3D GLB Model Asset' : 'CATeye Detective Sprite'
+                        });
+                      }
+                    });
+                  }
+                }
+              }
+            }
+          }
+          allReposMap[rName] = htmlFiles;
+        }
+        label.textContent = `${Object.keys(allReposMap).length} Repositories`;
+        renderAllRepos();
+        renderCateyeItems();
+      } catch (e) {
+        label.textContent = 'Offline Fallback';
+        allReposMap = {
+          Ai: [{ name: 'CREATORBOARD', rawUrl: 'https://githubusercontent.com' }],
+          GameHUD: [{ name: 'index', rawUrl: 'https://githubusercontent.com' }],
+          BunnyXDetective: []
+        };
+        renderAllRepos();
+        renderCateyeItems();
+      }
+    }
+
+    function renderAllRepos() {
+      const grid = document.getElementById('allReposGrid');
+      grid.innerHTML = Object.keys(allReposMap).map(rName => {
+        const list = allReposMap[rName] || [];
+        return `
+          <div class="ios-folder" onclick="openRepoFolder('${rName}')">
+            <div class="ios-folder-box">
+              <span class="count-badge">${list.length}</span>
+              <span>📁</span>
+            </div>
+            <div class="ios-label">${rName}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function openRepoFolder(rName) {
+      const list = allReposMap[rName] || [];
+      document.getElementById('folderModalTitle').textContent = `📁 ${rName} (${list.length} Apps)`;
+      const container = document.getElementById('folderAppsList');
+      container.innerHTML = list.length ? list.map(app => `
+        <div class="ios-folder" onclick="document.getElementById('folderModal').classList.remove('active'); openAppWindow('${app.rawUrl}', '⚡ ${rName} / ${app.name}', true);">
+          <div class="ios-folder-box">📄</div>
+          <div class="ios-label">${app.name}</div>
+        </div>
+      `).join('') : `<div style="grid-column:1/-1; font-size:0.74rem; color:var(--text-muted);">No .html apps in ${rName} root.</div>`;
+      document.getElementById('folderModal').classList.add('active');
+    }
+
+    // ===== 4. FULL-WINDOW MODE + SHAREABLE APP PREVIEW WINDOW =====
+    async function openAppWindow(url, title, isGithubRaw = true) {
+      const old = document.getElementById('activeAppWindow');
+      if (old) old.remove();
+
+      const win = document.createElement('div');
+      win.className = 'window';
+      win.id = 'activeAppWindow';
+      win.innerHTML = `
+        <div class="window-header" id="winHeaderBar">
+          <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${title}</span>
+          <div style="display:flex; gap:5px; flex-shrink:0;">
+            <button class="hud-chip" onclick="shareUrl('${url}', '${title}')" title="Share App Link">🔗 Share</button>
+            <button class="hud-chip" onclick="this.closest('.window').classList.toggle('full-window')" title="Toggle Full Window">⛶ Full</button>
+            <button class="hud-chip" onclick="this.closest('.window').remove()">✕</button>
+          </div>
+        </div>
+        <div class="window-content">
+          <iframe id="winFrame" sandbox="allow-scripts allow-forms allow-same-origin"></iframe>
+        </div>
+      `;
+      document.body.appendChild(win);
+
+      const frame = win.querySelector('#winFrame');
+      if (isGithubRaw) {
+        try {
+          const res = await fetch(url);
+          frame.srcdoc = await res.text();
+        } catch (e) { frame.src = url; }
+      } else {
+        frame.src = url;
+      }
+
+      // Draggable header
+      const bar = win.querySelector('#winHeaderBar');
+      let ox = 0, oy = 0, dragging = false;
+      const startD = (cx, cy) => {
+        if (win.classList.contains('full-window')) return;
+        dragging = true; const r = win.getBoundingClientRect(); ox = cx - r.left; oy = cy - r.top;
+      };
+      const moveD = (cx, cy) => {
+        if (!dragging) return;
+        win.style.left = Math.max(4, Math.min(window.innerWidth - 160, cx - ox)) + 'px';
+        win.style.top = Math.max(40, Math.min(window.innerHeight - 120, cy - oy)) + 'px';
+      };
+      bar.addEventListener('mousedown', e => startD(e.clientX, e.clientY));
+      document.addEventListener('mousemove', e => moveD(e.clientX, e.clientY));
+      document.addEventListener('mouseup', () => dragging = false);
+      bar.addEventListener('touchstart', e => startD(e.touches[0].clientX, e.touches[0].clientY), { passive: true });
+      document.addEventListener('touchmove', e => moveD(e.touches[0].clientX, e.touches[0].clientY), { passive: true });
+      document.addEventListener('touchend', () => dragging = false);
+    }
+
+    // ===== 5. PLAYABLE CATEYE ITEMS (.PNG / .GLB) & CUTOUT STUDIO =====
+    function renderCateyeItems() {
+      const html = playableItems.map((item, idx) => `
+        <div class="ios-folder" onclick="selectPlayableItem(${idx})">
+          <div class="ios-folder-box holo-glitch">
+            ${item.type === 'image' && item.url ? `<img src="${item.url}" alt="${item.name}" />` : (item.icon || '🐰')}
+          </div>
+          <div class="ios-label">${item.name}</div>
+        </div>
+      `).join('');
+      document.getElementById('cateyeQuickGrid').innerHTML = html;
+      const modalGrid = document.getElementById('cateyeModalGrid');
+      if (modalGrid) modalGrid.innerHTML = html;
+    }
+
+    function selectPlayableItem(idx) {
+      activeCharIndex = idx;
+      const item = playableItems[idx];
+      if (!item) return;
+
+      const portrait = document.getElementById('novelPortrait');
+      const title = document.getElementById('novelCharTitle');
+      if (item.type === 'image' && item.url) {
+        portrait.innerHTML = `<img src="${item.url}" alt="${item.name}" />`;
+        actors[0].icon = '✨';
+      } else {
+        portrait.textContent = item.icon || '🐰';
+        actors[0].icon = item.icon || '🐰';
+      }
+      title.textContent = `${item.icon || '🐰'} ${item.name} · ${item.roleDesc || 'PLAYABLE UNIT'}`;
+      document.getElementById('novelDialogueText').textContent =
+        `"Switched active playable avatar to [${item.name}]! Click any room on the 2.5D map to move or use your role commands."`;
+
+      // If it's a .glb 3D model, open interactive 3D viewer preview
+      if (item.type === 'glb' && item.url) {
+        const glbViewerHtml = `
+          <!DOCTYPE html><html><body style="margin:0;background:#070512;color:#00f0ff;font-family:monospace;display:flex;flex-direction:column;align-items:center;justify-content:center;height:100vh;">
+          <script type="module" src="https://googleapis.com"><\/script>
+          <model-viewer src="${item.url}" auto-rotate camera-controls style="width:100%;height:85vh;"></model-viewer>
+          <div>🧊 3D GLB Asset: ${item.name}</div></body></html>`;
+        openAppWindow('about:blank', `🧊 3D Model: ${item.name}`, false);
+        setTimeout(() => {
+          const f = document.getElementById('winFrame');
+          if (f) f.srcdoc = glbViewerHtml;
+        }, 60);
+      }
+      saveLocal();
+    }
+
+    function cyclePlayableCharacter() {
+      selectPlayableItem((activeCharIndex + 1) % playableItems.length);
+    }
+
+    document.getElementById('multiFileInput').addEventListener('change', e => {
+      const files = Array.from(e.target.files);
+      files.forEach((file, i) => {
+        activeUploadName = file.name;
+        const cleanName = file.name.replace(/\.[^/.]+$/, '');
+        if (file.type.startsWith('image/')) {
+          const reader = new FileReader();
+          reader.onload = ev => {
+            const img = new Image();
+            img.onload = () => {
+              activeImage = img;
+              document.getElementById('itemNameInput').value = cleanName;
+              processSprite();
+              if (i === 0) openCateyeModal();
+            };
+            img.src = ev.target.result;
+          };
+          reader.readAsDataURL(file);
+        } else {
+          const blobUrl = URL.createObjectURL(file);
+          const isGlb = /\.glb$/i.test(file.name);
+          playableItems.push({
+            name: cleanName,
+            type: isGlb ? 'glb' : 'file',
+            icon: isGlb ? '🧊' : '📄',
+            url: blobUrl,
+            roleDesc: isGlb ? 'Uploaded 3D GLB' : 'Uploaded Attachment'
+          });
+          renderCateyeItems();
+          saveLocal();
+        }
+      });
+    });
+
+    function processSprite() {
+      if (!activeImage) return;
+      const canvas = document.getElementById('cutoutCanvas');
+      const ctx = canvas.getContext('2d');
+      const tol = Number(document.getElementById('cutoutTolRange').value);
+      const fx = document.getElementById('filterSelect').value;
+
+      const scale = Math.min(120 / activeImage.width, 120 / activeImage.height);
+      const w = Math.max(1, Math.round(activeImage.width * scale));
+      const h = Math.max(1, Math.round(activeImage.height * scale));
+      canvas.width = w; canvas.height = h;
+      ctx.clearRect(0, 0, w, h);
+      ctx.drawImage(activeImage, 0, 0, w, h);
+
+      const imgData = ctx.getImageData(0, 0, w, h);
+      const d = imgData.data;
+      const bgR = d[0], bgG = d[1], bgB = d[2];
+
+      for (let i = 0; i < d.length; i += 4) {
+        if (Math.hypot(d[i] - bgR, d[i + 1] - bgG, d[i + 2] - bgB) <= tol) {
+          d[i + 3] = 0;
+        } else if (fx === 'holo') {
+          d[i] = Math.min(255, d[i] * 0.9 + 40);
+          d[i + 2] = Math.min(255, d[i + 2] * 1.2 + 55);
+        } else if (fx === 'neon') {
+          d[i] = Math.min(255, d[i] * 1.3);
+          d[i + 2] = Math.min(255, d[i + 2] * 1.35);
+        } else if (fx === 'dystopia') {
+          d[i] = Math.min(255, d[i] * 1.35 + 40);
+          d[i + 1] *= 0.5; d[i + 2] *= 0.6;
+        }
+      }
+      ctx.putImageData(imgData, 0, 0);
+      if (fx === 'pixel') {
+        const tmp = document.createElement('canvas');
+        tmp.width = Math.max(16, Math.floor(w / 3));
+        tmp.height = Math.max(16, Math.floor(h / 3));
+        tmp.getContext('2d').drawImage(canvas, 0, 0, tmp.width, tmp.height);
+        ctx.imageSmoothingEnabled = false;
+        ctx.clearRect(0, 0, w, h);
+        ctx.drawImage(tmp, 0, 0, w, h);
+      }
+      processedDataUrl = canvas.toDataURL('image/png');
+    }
+
+    function addCurrentToLibrary() {
+      if (!processedDataUrl) return;
+      const name = document.getElementById('itemNameInput').value.trim() || activeUploadName;
+      playableItems.push({ name, type: 'image', icon: '🐰', url: processedDataUrl, roleDesc: 'Custom Cutout Avatar' });
+      renderCateyeItems();
+      saveLocal();
+    }
+
+    function equipCurrentSprite() {
+      addCurrentToLibrary();
+      selectPlayableItem(playableItems.length - 1);
+      document.getElementById('cateyeModal').classList.remove('active');
+    }
+
+    // ===== 6. CUSTOMIZER, GAME MODE, SHARE & SELF-CONTAINED DOWNLOAD =====
+    function togglePureGameMode() {
+      document.body.classList.toggle('pure-game-mode');
+      const isOn = document.body.classList.contains('pure-game-mode');
+      document.getElementById('gameModeBtn').textContent = isOn ? '🎮 Game Mode: ON' : '🎮 Game Mode: OFF';
+    }
+
+    function openCateyeModal() { renderCateyeItems(); document.getElementById('cateyeModal').classList.add('active'); }
+    function openCustomizerModal() { document.getElementById('customizerModal').classList.add('active'); }
+
+    function setNovelBoxStyle(style) {
+      const box = document.getElementById('rpgNovelBox');
+      box.classList.remove('style-cyber', 'style-minimal');
+      if (style === 'cyber') box.classList.add('style-cyber');
+      if (style === 'minimal') box.classList.add('style-minimal');
+    }
+
+    function clipToNotes() {
+      const txt = window.getSelection().toString().trim() || document.getElementById('novelDialogueText').textContent;
+      addFeedPost('🐱 Cat Clipper', 'Saved Note', txt);
+    }
+
+    function shareUrl(url, title) {
+      if (navigator.share) {
+        navigator.share({ title, url }).catch(() => {});
+      } else if (navigator.clipboard) {
+        navigator.clipboard.writeText(url);
+        document.getElementById('novelDialogueText').textContent = `"Copied link for [${title}] to clipboard!"`;
+      }
+    }
+
+    function shareCurrentState() {
+      const summary = `BURNINGXBUNNY 5.0.5 // Zone: ${selectedRoom.name} | Role: ${currentRole} | Mode: ${isDystopiaHeat ? 'Dystopia Lv.5' : 'Utopia 24/7'}`;
+      shareUrl(window.location.href, summary);
+    }
+
+    function saveLocal() {
+      try {
+        localStorage.setItem('bxb_25d_v505', JSON.stringify({ activeCharIdx: activeCharIndex, items: playableItems }));
+      } catch (e) {}
+    }
+
+    function downloadCustomBuild() {
+      const clone = document.documentElement.cloneNode(true);
+      const scriptTag = clone.querySelector('#embeddedPayload');
+      if (scriptTag
+Verwende Code mit Vorsicht.
+) scriptTag.textContent = JSON.stringify({ activeCharIdx: activeCharIndex, items: playableItems });
+const blob = new Blob(['\n' + clone.outerHTML], { type: 'text/html' });
+const a = document.createElement('a');
+a.href = URL.createObjectURL(blob);
+a.download = 'BURNINGXBUNNY_5_0_5_25D_EDITION.html';
+a.click();
+}
+// INIT
+renderShelterFeed();
+renderCateyeItems();
+selectPlayableItem(activeCharIndex);
+fetchAllRepos();
+renderIsoLoop();  
+
+
+```
