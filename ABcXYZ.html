@@ -1,0 +1,1938 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ABcXYzUPcycle Studio — Transcribe, Holo-Cut & Remix</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & Space Grotesk -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <!-- Three.js & GLTFLoader / GLTFExporter for 3D .glb support -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/exporters/GLTFExporter.js"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            display: ['Space Grotesk', 'sans-serif'],
+          },
+          colors: {
+            void: '#07080d',
+            panel: '#10131e',
+            neonCyan: '#00f5d4',
+            neonPink: '#ff2a85',
+            neonViolet: '#9b5de5',
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    /* Custom Glassmorphism & Neon Scrollbars */
+    body {
+      background-color: #07080d;
+      color: #f1f5f9;
+      font-family: 'Inter', sans-serif;
+      overflow-x: hidden;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .glass-panel {
+      background: rgba(16, 19, 30, 0.78);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+    }
+
+    .neon-glow-cyan {
+      box-shadow: 0 0 20px rgba(0, 245, 212, 0.25);
+    }
+
+    .neon-glow-pink {
+      box-shadow: 0 0 20px rgba(255, 42, 133, 0.25);
+    }
+
+    /* Custom subtle scrollbars */
+    ::-webkit-scrollbar {
+      width: 5px;
+      height: 5px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(255, 255, 255, 0.02);
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.16);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(0, 245, 212, 0.45);
+    }
+
+    /* Range slider styling */
+    input[type="range"] {
+      -webkit-appearance: none;
+      background: rgba(255, 255, 255, 0.12);
+      height: 5px;
+      border-radius: 999px;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      background: #00f5d4;
+      cursor: pointer;
+      box-shadow: 0 0 10px #00f5d4;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-neonCyan/30 selection:text-neonCyan">
+
+  <!-- Toast / Notification Banner (Replaces alert()) -->
+  <div id="toastContainer" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- Top Navigation Header -->
+  <header class="sticky top-0 z-40 glass-panel border-b border-white/10 px-4 py-3">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+      <!-- Brand Identity -->
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-neonPink via-neonViolet to-neonCyan p-[1.5px]">
+          <div class="w-full h-full bg-void rounded-[10px] flex items-center justify-center">
+            <span class="font-display font-bold text-transparent bg-clip-text bg-gradient-to-r from-neonCyan to-neonPink text-lg">∞</span>
+          </div>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="font-display font-bold text-base sm:text-lg tracking-tight text-white">SOGEN UPCYCLE</h1>
+            <span class="text-[10px] uppercase tracking-widest px-2 py-0.5 rounded-full bg-neonCyan/15 text-neonCyan border border-neonCyan/30 font-semibold">Holo Studio</span>
+          </div>
+          <p class="text-[11px] text-slate-400 hidden sm:block">Audio/Video Transcriber • Neon Cutout Shaders • Multi-Format Compositor</p>
+        </div>
+      </div>
+
+      <!-- Primary Quick Actions -->
+      <div class="flex items-center gap-2">
+        <button id="btnRecordMic" class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 text-xs font-semibold transition active:scale-95">
+          <span id="micDot" class="w-2 h-2 rounded-full bg-rose-400"></span>
+          <span id="micLabel">Live Transcribe</span>
+        </button>
+
+        <label class="cursor-pointer flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-200 border border-white/15 text-xs font-semibold transition active:scale-95">
+          <i data-lucide="upload" class="w-3.5 h-3.5 text-neonCyan"></i>
+          <span>Base Media</span>
+          <input id="baseMediaInput" type="file" accept="audio/*,video/*,.mov,.mp4,.webm,.mp3,.wav,.m4a" class="hidden" />
+        </label>
+
+        <button id="btnSaveCard" class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-neonCyan/15 hover:bg-neonCyan/25 text-neonCyan border border-neonCyan/35 text-xs font-semibold transition active:scale-95">
+          <i data-lucide="bookmark-plus" class="w-3.5 h-3.5"></i>
+          <span class="hidden sm:inline">Save Card</span>
+        </button>
+
+        <button id="btnOpenExport" class="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-neonPink to-neonViolet hover:opacity-95 text-white text-xs font-bold shadow-lg shadow-neonPink/20 transition active:scale-95">
+          <i data-lucide="download" class="w-3.5 h-3.5"></i>
+          <span>Export</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace Grid -->
+  <main class="flex-1 max-w-7xl w-full mx-auto p-3 sm:p-5 grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5">
+
+    <!-- LEFT / CENTER: Interactive Upcycle Stage & Transport (7 cols on lg) -->
+    <section class="lg:col-span-7 flex flex-col gap-4">
+      <!-- Stage Wrapper -->
+      <div class="glass-panel rounded-2xl p-3 sm:p-4 flex flex-col gap-3 relative overflow-hidden">
+        <!-- Stage Top Bar -->
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="flex items-center gap-2">
+            <span class="px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 text-slate-300 font-medium flex items-center gap-1.5">
+              <i data-lucide="sparkles" class="w-3.5 h-3.5 text-neonPink"></i>
+              <span id="stageSourceLabel">Demo Synth + Neon Grid</span>
+            </span>
+            <select id="aspectRatioSelect" class="bg-void/90 border border-white/15 rounded-lg px-2 py-1 text-xs text-slate-200 focus:outline-none focus:border-neonCyan">
+              <option value="9:16">9:16 Vertical (TikTok/Reel)</option>
+              <option value="16:9">16:9 Widescreen</option>
+              <option value="1:1">1:1 Square Card</option>
+            </select>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <label class="flex items-center gap-1.5 cursor-pointer text-slate-300 hover:text-white">
+              <input id="toggleSignature" type="checkbox" checked class="accent-neonCyan rounded" />
+              <span>Brand Signature</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Responsive Stage Viewport -->
+        <div id="stageContainer" class="relative w-full mx-auto rounded-xl overflow-hidden bg-black border border-white/10 shadow-2xl flex items-center justify-center touch-none select-none" style="aspect-ratio: 9 / 16; max-height: 62vh;">
+          <!-- Main Compositing Canvas -->
+          <canvas id="compositorCanvas" class="w-full h-full block"></canvas>
+
+          <!-- Hidden Three.js Canvas for .glb 3D Model Rendering -->
+          <canvas id="threeCanvas" class="hidden"></canvas>
+
+          <!-- Sandboxed HTML Overlay Container (for blended .html files) -->
+          <div id="htmlOverlayBox" class="hidden absolute top-4 left-4 right-4 z-20 rounded-xl glass-panel p-2.5 text-xs border border-neonCyan/30 shadow-lg pointer-events-auto">
+            <div class="flex items-center justify-between border-b border-white/10 pb-1 mb-1.5">
+              <span class="text-[10px] uppercase tracking-wider text-neonCyan font-semibold">Blended HTML Widget</span>
+              <button id="closeHtmlWidget" class="text-slate-400 hover:text-white text-xs px-1">✕</button>
+            </div>
+            <iframe id="htmlSandboxFrame" sandbox="allow-same-origin" class="w-full h-24 rounded-lg bg-black/40 border-0"></iframe>
+          </div>
+
+          <!-- Interactive Sticker Selection & Drag Hint -->
+          <div id="stageHint" class="absolute bottom-3 left-3 pointer-events-none bg-black/60 backdrop-blur-md px-2.5 py-1 rounded-lg border border-white/10 text-[10px] text-slate-300">
+            Drag stickers on stage • Tap lyric below to edit
+          </div>
+        </div>
+
+        <!-- Playback & Audio Scrubber -->
+        <div class="flex flex-col gap-2 pt-1">
+          <div class="flex items-center gap-3">
+            <button id="btnPlayPause" class="w-10 h-10 rounded-xl bg-neonCyan text-void flex items-center justify-center hover:brightness-110 transition active:scale-95 shrink-0 font-bold">
+              <i id="playIcon" data-lucide="play" class="w-5 h-5 fill-current"></i>
+            </button>
+            <div class="flex-1 flex flex-col gap-1">
+              <input id="timelineScrubber" type="range" min="0" max="100" step="0.1" value="0" class="w-full" />
+              <div class="flex justify-between text-[11px] text-slate-400 font-mono">
+                <span id="currentTimeDisplay">00:00.0</span>
+                <span id="durationDisplay">00:16.0</span>
+              </div>
+            </div>
+            <button id="btnDemoBeat" title="Toggle Synth Beat Generator" class="px-2.5 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs text-neonCyan font-medium shrink-0">
+              Synth Beat: ON
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- User Library Cards Section (Saved Upcycles & Linked Functions) -->
+      <div class="glass-panel rounded-2xl p-4 flex flex-col gap-3">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <i data-lucide="layers" class="w-4 h-4 text-neonCyan"></i>
+            <h2 class="font-display font-bold text-sm text-white">User Upcycle Cards & Linked Modules</h2>
+          </div>
+          <span id="cardCountBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-white/5 text-slate-400">2 Cards</span>
+        </div>
+
+        <div id="cardsGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <!-- Populated dynamically via JS -->
+        </div>
+      </div>
+    </section>
+
+    <!-- RIGHT: Controls, Lyric Editor, Cutout Shaders & Multi-Format Stickers (5 cols on lg) -->
+    <aside class="lg:col-span-5 flex flex-col gap-4">
+      <!-- Mode Tabs -->
+      <div class="glass-panel rounded-2xl p-1.5 grid grid-cols-3 gap-1 text-xs font-semibold">
+        <button data-tab="lyrics" class="tab-btn active-tab py-2.5 px-2 rounded-xl bg-neonCyan/20 text-neonCyan border border-neonCyan/30 flex items-center justify-center gap-1.5 transition">
+          <i data-lucide="mic" class="w-3.5 h-3.5"></i>
+          <span>Lyrics & Fix</span>
+        </button>
+        <button data-tab="shaders" class="tab-btn py-2.5 px-2 rounded-xl text-slate-400 hover:text-white flex items-center justify-center gap-1.5 transition">
+          <i data-lucide="wand-2" class="w-3.5 h-3.5"></i>
+          <span>Holo Cutout</span>
+        </button>
+        <button data-tab="stickers" class="tab-btn py-2.5 px-2 rounded-xl text-slate-400 hover:text-white flex items-center justify-center gap-1.5 transition">
+          <i data-lucide="sticker" class="w-3.5 h-3.5"></i>
+          <span>Stickers/3D</span>
+        </button>
+      </div>
+
+      <!-- TAB 1: TRANSCRIBER & EDITABLE LYRICS -->
+      <div id="tab-lyrics" class="tab-content glass-panel rounded-2xl p-4 flex flex-col gap-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="font-display font-bold text-sm text-white">Synced Lyric Pop-In Editor</h3>
+            <p class="text-[11px] text-slate-400">Fix transcription typos live or adjust timing.</p>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <select id="lyricStyleSelect" class="bg-void border border-white/15 rounded-lg px-2 py-1.5 text-xs text-neonCyan font-medium">
+              <option value="pop-neon">IRL Pop Neon</option>
+              <option value="holo-glass">Holo Glass Pill</option>
+              <option value="kinetic-bold">Kinetic Brutal</option>
+              <option value="karaoke-glow">Karaoke Sweep</option>
+            </select>
+            <button id="btnAddLyricLine" class="px-2.5 py-1.5 rounded-lg bg-neonCyan/15 hover:bg-neonCyan/25 text-neonCyan border border-neonCyan/30 text-xs font-semibold">
+              + Line
+            </button>
+          </div>
+        </div>
+
+        <!-- Quick Brand Signature Text Customizer -->
+        <div class="flex items-center gap-2 bg-void/70 p-2 rounded-xl border border-white/10">
+          <span class="text-[11px] text-slate-400 shrink-0">Signature:</span>
+          <input id="brandSignatureInput" type="text" value="SOGEN // UPCYCLED ∞" class="bg-transparent text-xs text-neonCyan font-mono w-full focus:outline-none" />
+        </div>
+
+        <!-- Editable Lyric List -->
+        <div id="lyricListContainer" class="flex flex-col gap-2 max-h-[420px] overflow-y-auto pr-1">
+          <!-- Lyric cue items rendered dynamically -->
+        </div>
+      </div>
+
+      <!-- TAB 2: NEON GRID, HOLO & ELEMENT CUTOUT OUTLINE FILTERS -->
+      <div id="tab-shaders" class="tab-content hidden glass-panel rounded-2xl p-4 flex flex-col gap-4">
+        <div>
+          <h3 class="font-display font-bold text-sm text-white">Scene Element Cutout & Holo Shaders</h3>
+          <p class="text-[11px] text-slate-400">Isolates foreground shapes with neon outlines & applies separate filters to subject vs. background.</p>
+        </div>
+
+        <!-- Toggle Switches -->
+        <div class="grid grid-cols-2 gap-2.5 text-xs">
+          <label class="p-3 rounded-xl bg-void/80 border border-white/10 flex items-center justify-between cursor-pointer hover:border-neonCyan/40">
+            <span class="font-medium text-slate-200">Neon Grid Floor</span>
+            <input id="fxNeonGrid" type="checkbox" checked class="accent-neonCyan w-4 h-4" />
+          </label>
+          <label class="p-3 rounded-xl bg-void/80 border border-white/10 flex items-center justify-between cursor-pointer hover:border-neonPink/40">
+            <span class="font-medium text-slate-200">Shape Cutout Edge</span>
+            <input id="fxCutoutOutline" type="checkbox" checked class="accent-neonPink w-4 h-4" />
+          </label>
+          <label class="p-3 rounded-xl bg-void/80 border border-white/10 flex items-center justify-between cursor-pointer hover:border-neonViolet/40">
+            <span class="font-medium text-slate-200">Holo Prism Shift</span>
+            <input id="fxHoloShift" type="checkbox" checked class="accent-neonViolet w-4 h-4" />
+          </label>
+          <label class="p-3 rounded-xl bg-void/80 border border-white/10 flex items-center justify-between cursor-pointer hover:border-neonCyan/40">
+            <span class="font-medium text-slate-200">Audio Beat Pulse</span>
+            <input id="fxBeatPulse" type="checkbox" checked class="accent-neonCyan w-4 h-4" />
+          </label>
+        </div>
+
+        <!-- Separate Filters for Cutout Subject vs Background -->
+        <div class="flex flex-col gap-3 bg-void/60 p-3 rounded-xl border border-white/10">
+          <div class="flex items-center justify-between">
+            <label class="text-xs font-semibold text-neonPink">Cutout Subject Filter</label>
+            <select id="cutoutFilterSelect" class="bg-panel border border-white/15 rounded-lg px-2.5 py-1 text-xs text-white">
+              <option value="holo-rim">Holo Rim + Neon Cyan Edge</option>
+              <option value="cyber-pop">Cyberpunk High-Contrast</option>
+              <option value="thermal-aura">Thermal Plasma Aura</option>
+              <option value="clean-outline">Clean White/Pink Outline</option>
+            </select>
+          </div>
+
+          <div class="flex items-center justify-between">
+            <label class="text-xs font-semibold text-neonCyan">Background Scene Filter</label>
+            <select id="bgFilterSelect" class="bg-panel border border-white/15 rounded-lg px-2.5 py-1 text-xs text-white">
+              <option value="synth-void">Synthwave Grid Void</option>
+              <option value="noir-matrix">Noir Scanline Matrix</option>
+              <option value="vapor-dusk">Vaporwave Dusk</option>
+              <option value="passthrough">Original Media Dimmed</option>
+            </select>
+          </div>
+
+          <!-- Sliders -->
+          <div class="flex flex-col gap-1">
+            <div class="flex justify-between text-[11px] text-slate-400">
+              <span>Cutout Edge Sensitivity</span>
+              <span id="edgeThresholdVal">42</span>
+            </div>
+            <input id="edgeThresholdSlider" type="range" min="15" max="120" value="42" />
+          </div>
+
+          <div class="flex flex-col gap-1">
+            <div class="flex justify-between text-[11px] text-slate-400">
+              <span>Holo Chromatic Dispersion</span>
+              <span id="holoAmountVal">65%</span>
+            </div>
+            <input id="holoAmountSlider" type="range" min="0" max="100" value="65" />
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 3: TIKTOK STICKERS & MULTI-FORMAT BLENDER (HEVC, PNG, GLB, HTML, TXT) -->
+      <div id="tab-stickers" class="tab-content hidden glass-panel rounded-2xl p-4 flex flex-col gap-3">
+        <div>
+          <h3 class="font-display font-bold text-sm text-white">Multi-Format Sticker & Layer Blender</h3>
+          <p class="text-[11px] text-slate-400">Upload overlays: Video/HEVC (.mov/.mp4), PNG/SVG, 3D (.glb), .html widgets, or .txt lyric drops.</p>
+        </div>
+
+        <!-- Upload Multi-Format Asset -->
+        <label class="cursor-pointer w-full p-3.5 rounded-xl border-2 border-dashed border-neonCyan/40 bg-neonCyan/5 hover:bg-neonCyan/10 flex flex-col items-center justify-center gap-1 text-center transition">
+          <i data-lucide="file-plus-2" class="w-5 h-5 text-neonCyan"></i>
+          <span class="text-xs font-bold text-white">Drop or Upload Overlay File</span>
+          <span class="text-[10px] text-slate-400">Supports .png, .jpg, .webp, .mp4, .mov (HEVC), .webm, .glb, .html, .txt</span>
+          <input id="stickerFileInput" type="file" accept=".png,.jpg,.jpeg,.webp,.gif,.mp4,.mov,.webm,.glb,.html,.htm,.txt" class="hidden" />
+        </label>
+
+        <!-- Quick Built-in TikTok-Style Reactive Stickers -->
+        <div class="flex flex-wrap gap-1.5">
+          <button data-preset-sticker="HOLO 🔥" class="preset-sticker-btn px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-xs">HOLO 🔥</button>
+          <button data-preset-sticker="IRL LIVE ◉" class="preset-sticker-btn px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-xs">IRL LIVE ◉</button>
+          <button data-preset-sticker="REMIX ∞" class="preset-sticker-btn px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-xs">REMIX ∞</button>
+          <button id="btnAddDemoGlb" class="px-2.5 py-1.5 rounded-lg bg-neonViolet/20 hover:bg-neonViolet/30 border border-neonViolet/40 text-neonViolet text-xs font-semibold">+ 3D Holo Crystal (.glb)</button>
+        </div>
+
+        <!-- Active Layer Stack -->
+        <div class="flex flex-col gap-2 max-h-[270px] overflow-y-auto pr-1" id="stickerLayersList">
+          <!-- Layer items populated via JS -->
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- EXPORT MODAL (Multi-Format Web Download + Brand Signature) -->
+  <div id="exportModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="glass-panel max-w-md w-full rounded-2xl p-5 border border-white/15 flex flex-col gap-4 shadow-2xl">
+      <div class="flex items-center justify-between border-b border-white/10 pb-3">
+        <div class="flex items-center gap-2">
+          <i data-lucide="package-check" class="w-5 h-5 text-neonCyan"></i>
+          <h3 class="font-display font-bold text-base text-white">Export Upcycled Media</h3>
+        </div>
+        <button id="btnCloseExport" class="text-slate-400 hover:text-white p-1">✕</button>
+      </div>
+
+      <p class="text-xs text-slate-300">
+        Choose an efficient web format. Your brand signature (<span id="exportSigPreview" class="text-neonCyan font-mono">SOGEN // UPCYCLED ∞</span>) is embedded automatically.
+      </p>
+
+      <!-- Format Options -->
+      <div class="grid grid-cols-1 gap-2 text-xs">
+        <label class="p-3 rounded-xl bg-void border border-neonCyan/40 flex items-center justify-between cursor-pointer">
+          <div>
+            <div class="font-bold text-white">WebM Video (VP9/VP8 + Live Shaders & Lyrics)</div>
+            <div class="text-[11px] text-slate-400">Fast, hardware-friendly web video with burned-in neon cutouts</div>
+          </div>
+          <input type="radio" name="exportFormat" value="webm" checked class="accent-neonCyan" />
+        </label>
+
+        <label class="p-3 rounded-xl bg-void border border-white/10 flex items-center justify-between cursor-pointer hover:border-white/25">
+          <div>
+            <div class="font-bold text-white">MP4 Video (H.264 / Browser Native Mux)</div>
+            <div class="text-[11px] text-slate-400">Universal mobile & social share format (falls back to WebM if unsupported)</div>
+          </div>
+          <input type="radio" name="exportFormat" value="mp4" class="accent-neonCyan" />
+        </label>
+
+        <label class="p-3 rounded-xl bg-void border border-white/10 flex items-center justify-between cursor-pointer hover:border-white/25">
+          <div>
+            <div class="font-bold text-white">3D Scene Snapshot (.glb)</div>
+            <div class="text-[11px] text-slate-400">Export active 3D sticker geometry & holo material as binary GLTF</div>
+          </div>
+          <input type="radio" name="exportFormat" value="glb" class="accent-neonCyan" />
+        </label>
+
+        <label class="p-3 rounded-xl bg-void border border-white/10 flex items-center justify-between cursor-pointer hover:border-white/25">
+          <div>
+            <div class="font-bold text-white">Synced Lyrics (.txt / .srt) or Card Bundle (.json)</div>
+            <div class="text-[11px] text-slate-400">Lightweight portable transcript & upcycle recipe</div>
+          </div>
+          <div class="flex gap-2">
+            <input type="radio" name="exportFormat" value="txt" class="accent-neonCyan" title="TXT" />
+            <input type="radio" name="exportFormat" value="json" class="accent-neonCyan" title="JSON" />
+          </div>
+        </label>
+      </div>
+
+      <!-- Render Progress Bar -->
+      <div id="exportProgressWrap" class="hidden flex-col gap-1.5">
+        <div class="flex justify-between text-[11px] text-neonCyan font-semibold">
+          <span id="exportStatusText">Rendering composited frames...</span>
+          <span id="exportPercentText">0%</span>
+        </div>
+        <div class="w-full h-2 rounded-full bg-white/10 overflow-hidden">
+          <div id="exportProgressBar" class="h-full bg-gradient-to-r from-neonCyan to-neonPink w-0 transition-all duration-150"></div>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-end gap-2 pt-2">
+        <button id="btnCancelExport" class="px-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-xs text-slate-300 font-semibold">Cancel</button>
+        <button id="btnStartExport" class="px-5 py-2 rounded-xl bg-gradient-to-r from-neonCyan to-neonPink text-void text-xs font-extrabold shadow-lg hover:brightness-110 transition">
+          Render & Download
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Hidden Media Elements for Video/HEVC Source & Stickers -->
+  <video id="baseVideoEl" crossOrigin="anonymous" playsinline loop muted class="hidden"></video>
+  <audio id="baseAudioEl" crossOrigin="anonymous" loop class="hidden"></audio>
+
+  <script>
+    /**
+     * SOGEN UPCYCLE STUDIO
+     * Complete client-side architecture:
+     * 1. Real-time Speech-to-Text + Editable Timestamped Lyrics
+     * 2. Edge-Detection Cutout Outlining + Holo Prism + Perspective Neon Grid
+     * 3. TikTok-style Draggable/Scalable Multi-Format Stickers (PNG, Video/HEVC, GLB, HTML, TXT)
+     * 4. Persistent User Session Cards with Cross-Tool Deep Links
+     * 5. WebM/MP4 Canvas+Audio Recorder, GLB Exporter, TXT/JSON Exporter + Brand Signature
+     */
+
+    // ==========================================
+    // 1. APPLICATION STATE
+    // ==========================================
+    const state = {
+      isPlaying: false,
+      currentTime: 0,
+      duration: 16.0,
+      lastFrameTime: performance.now(),
+      mediaType: 'synth', // 'synth' | 'video' | 'audio'
+      sourceName: 'Demo Synth + Neon Grid',
+      synthBeatEnabled: true,
+      beatEnergy: 0,
+      aspectRatio: '9:16',
+      brandSignature: 'SOGEN // UPCYCLED ∞',
+      showSignature: true,
+
+      // Editable Lyrics Array
+      lyrics: [
+        { id: 'l1', start: 0.5, end: 3.8, text: 'STEP INTO THE NEON GRID ⚡' },
+        { id: 'l2', start: 4.0, end: 7.5, text: 'CUTTING SHAPES OUT OF THE NOISE' },
+        { id: 'l3', start: 7.8, end: 11.5, text: 'HOLO LAYERS POPPING IRL ✨' },
+        { id: 'l4', start: 11.8, end: 15.8, text: 'UPCYCLED SOUND • SOGEN STUDIO' }
+      ],
+      lyricStyle: 'pop-neon',
+
+      // Visual Shader & Cutout Filter Controls
+      fx: {
+        neonGrid: true,
+        cutoutOutline: true,
+        holoShift: true,
+        beatPulse: true,
+        cutoutFilter: 'holo-rim',
+        bgFilter: 'synth-void',
+        edgeThreshold: 42,
+        holoAmount: 0.65
+      },
+
+      // Multi-Format Stickers / Layers on Stage
+      stickers: [
+        {
+          id: 'stk_1',
+          type: 'badge',
+          name: 'IRL POP TAG',
+          text: 'HOLO 🔥',
+          x: 0.74,
+          y: 0.18,
+          scale: 1.0,
+          rotation: -0.08,
+          blendMode: 'screen',
+          opacity: 0.95
+        }
+      ],
+      selectedStickerId: 'stk_1',
+
+      // Saved User Cards (Persisted in localStorage)
+      cards: []
+    };
+
+    // ==========================================
+    // 2. DOM REFERENCES & INITIALIZATION
+    // ==========================================
+    const canvas = document.getElementById('compositorCanvas');
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    const offscreenCanvas = document.createElement('canvas');
+    const offCtx = offscreenCanvas.getContext('2d', { willReadFrequently: true });
+
+    const baseVideoEl = document.getElementById('baseVideoEl');
+    const baseAudioEl = document.getElementById('baseAudioEl');
+    const stageContainer = document.getElementById('stageContainer');
+
+    // Web Audio API Nodes
+    let audioCtx = null;
+    let analyser = null;
+    let freqData = null;
+    let mediaElementSourceConnected = false;
+    let synthInterval = null;
+    let destStreamNode = null;
+
+    // Three.js 3D Scene for .glb Models
+    let threeRenderer, threeScene, threeCamera, activeGlbMesh = null;
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      const el = document.createElement('div');
+      const colors = {
+        info: 'border-neonCyan/40 text-slate-100 bg-panel/95',
+        success: 'border-emerald-400/50 text-emerald-200 bg-panel/95',
+        warn: 'border-amber-400/50 text-amber-200 bg-panel/95'
+      };
+      el.className = `pointer-events-auto glass-panel border ${colors[type] || colors.info} px-3.5 py-2.5 rounded-xl text-xs shadow-xl flex items-center justify-between gap-2 transition-all duration-300`;
+      el.innerHTML = `<span>${message}</span><button class="text-slate-400 hover:text-white ml-2">✕</button>`;
+      el.querySelector('button').onclick = () => el.remove();
+      container.appendChild(el);
+      setTimeout(() => { if (el.parentNode) el.remove(); }, 4500);
+    }
+
+    // ==========================================
+    // 3. WEB AUDIO & SYNTH BEAT ENGINE
+    // ==========================================
+    function ensureAudioContext() {
+      if (!audioCtx) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new AudioContextClass();
+        analyser = audioCtx.createAnalyser();
+        analyser.fftSize = 128;
+        freqData = new Uint8Array(analyser.frequencyBinCount);
+        destStreamNode = audioCtx.createMediaStreamDestination();
+        analyser.connect(audioCtx.destination);
+        analyser.connect(destStreamNode);
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+    }
+
+    function triggerSynthPulse(step) {
+      if (!audioCtx || !state.isPlaying || !state.synthBeatEnabled || state.mediaType !== 'synth') return;
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+
+      // Sub-kick on 0, 4, 8, 12 + arpeggio plucks
+      if (step % 4 === 0) {
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(125, now);
+        osc.frequency.exponentialRampToValueAtTime(38, now + 0.18);
+        gain.gain.setValueAtTime(0.35, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+      } else {
+        const notes = [220, 261.63, 329.63, 392.0, 440, 523.25];
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(notes[step % notes.length], now);
+        gain.gain.setValueAtTime(0.09, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+      }
+
+      osc.connect(gain);
+      gain.connect(analyser);
+      osc.start(now);
+      osc.stop(now + 0.24);
+    }
+
+    let synthStep = 0;
+    function startSynthLoop() {
+      if (synthInterval) clearInterval(synthInterval);
+      synthInterval = setInterval(() => {
+        if (state.isPlaying && state.synthBeatEnabled && state.mediaType === 'synth') {
+          triggerSynthPulse(synthStep++);
+        }
+      }, 240);
+    }
+
+    // ==========================================
+    // 4. THREE.JS 3D .GLB ENGINE
+    // ==========================================
+    function initThreeEngine() {
+      const threeCanvas = document.getElementById('threeCanvas');
+      threeRenderer = new THREE.WebGLRenderer({ canvas: threeCanvas, alpha: true, antialias: true });
+      threeRenderer.setSize(320, 320);
+
+      threeScene = new THREE.Scene();
+      threeCamera = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
+      threeCamera.position.set(0, 0.4, 3.2);
+
+      const ambientLight = new THREE.AmbientLight(0xffffff, 0.9);
+      threeScene.add(ambientLight);
+
+      const dirLight1 = new THREE.DirectionalLight(0x00f5d4, 2.2);
+      dirLight1.position.set(2, 3, 4);
+      threeScene.add(dirLight1);
+
+      const dirLight2 = new THREE.DirectionalLight(0xff2a85, 2.0);
+      dirLight2.position.set(-3, -2, 2);
+      threeScene.add(dirLight2);
+    }
+
+    function createProceduralHoloCrystal() {
+      if (activeGlbMesh) threeScene.remove(activeGlbMesh);
+      const geo = new THREE.OctahedronGeometry(0.95, 1);
+      const mat = new THREE.MeshStandardMaterial({
+        color: 0x00f5d4,
+        emissive: 0x4a0e4e,
+        roughness: 0.18,
+        metalness: 0.85,
+        wireframe: false
+      });
+      activeGlbMesh = new THREE.Mesh(geo, mat);
+
+      const wireGeo = new THREE.OctahedronGeometry(1.06, 1);
+      const wireMat = new THREE.MeshBasicMaterial({ color: 0xff2a85, wireframe: true });
+      const wireMesh = new THREE.Mesh(wireGeo, wireMat);
+      activeGlbMesh.add(wireMesh);
+
+      threeScene.add(activeGlbMesh);
+    }
+
+    function add3DStickerLayer(name = '3D Holo Crystal (.glb)') {
+      if (!activeGlbMesh) createProceduralHoloCrystal();
+      const existing = state.stickers.find(s => s.type === 'glb');
+      if (existing) {
+        state.selectedStickerId = existing.id;
+        renderStickerLayersUI();
+        return;
+      }
+      const id = 'stk_3d_' + Date.now();
+      state.stickers.push({
+        id,
+        type: 'glb',
+        name,
+        x: 0.5,
+        y: 0.34,
+        scale: 1.15,
+        rotation: 0,
+        blendMode: 'lighter',
+        opacity: 0.95
+      });
+      state.selectedStickerId = id;
+      renderStickerLayersUI();
+      showToast('3D .GLB layer added! Drag it on the stage.', 'success');
+    }
+
+    // ==========================================
+    // 5. LIVE SPEECH TRANSCRIBER (WEB SPEECH API)
+    // ==========================================
+    let recognition = null;
+    let isTranscribing = false;
+
+    function toggleLiveTranscription() {
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRecognition) {
+        showToast('Live Speech API not available in this browser — edit or add lyrics manually below.', 'warn');
+        return;
+      }
+
+      if (isTranscribing && recognition) {
+        recognition.stop();
+        return;
+      }
+
+      ensureAudioContext();
+      recognition = new SpeechRecognition();
+      recognition.continuous = true;
+      recognition.interimResults = true;
+      recognition.lang = navigator.language || 'en-US';
+
+      let segmentStart = state.currentTime;
+
+      recognition.onstart = () => {
+        isTranscribing = true;
+        segmentStart = state.currentTime;
+        document.getElementById('micDot').classList.add('animate-ping');
+        document.getElementById('micLabel').textContent = 'Listening...';
+        showToast('Speak now — lyrics will pop in and sync automatically!', 'info');
+      };
+
+      recognition.onresult = (event) => {
+        let finalTranscript = '';
+        for (let i = event.resultIndex; i < event.results.length; ++i) {
+          if (event.results[i].isFinal) {
+            finalTranscript += event.results[i][0].transcript;
+          }
+        }
+        if (finalTranscript.trim()) {
+          const nowT = state.currentTime;
+          const endT = Math.max(nowT + 2.5, segmentStart + 2.8);
+          state.lyrics.push({
+            id: 'l_' + Date.now(),
+            start: Number(segmentStart.toFixed(1)),
+            end: Number(endT.toFixed(1)),
+            text: finalTranscript.trim().toUpperCase()
+          });
+          if (endT > state.duration) state.duration = Math.ceil(endT + 1);
+          segmentStart = endT;
+          renderLyricsEditor();
+        }
+      };
+
+      recognition.onerror = (err) => {
+        showToast('Mic note: ' + err.error + '. You can type or edit lyrics directly.', 'warn');
+      };
+
+      recognition.onend = () => {
+        isTranscribing = false;
+        document.getElementById('micDot').classList.remove('animate-ping');
+        document.getElementById('micLabel').textContent = 'Live Transcribe';
+      };
+
+      recognition.start();
+    }
+
+    // ==========================================
+    // 6. CANVAS RESIZING & MULTI-PASS SHADER STAGE
+    // ==========================================
+    function resizeStageCanvas() {
+      const ratios = {
+        '9:16': [540, 960],
+        '16:9': [960, 540],
+        '1:1': [720, 720]
+      };
+      const [w, h] = ratios[state.aspectRatio] || [540, 960];
+      canvas.width = w;
+      canvas.height = h;
+      stageContainer.style.aspectRatio = state.aspectRatio.replace(':', ' / ');
+
+      // Low-res processing buffer for fast real-time edge cutout outline
+      offscreenCanvas.width = Math.floor(w * 0.35);
+      offscreenCanvas.height = Math.floor(h * 0.35);
+    }
+
+    // Draw Animated Perspective Neon Grid
+    function drawNeonGrid(w, h, t, energy) {
+      ctx.save();
+      const horizonY = h * 0.52;
+
+      // Background sky/void gradient based on bgFilter
+      const grad = ctx.createLinearGradient(0, 0, 0, h);
+      if (state.fx.bgFilter === 'vapor-dusk') {
+        grad.addColorStop(0, '#190a2e');
+        grad.addColorStop(0.52, '#4a154b');
+        grad.addColorStop(1, '#07080d');
+      } else if (state.fx.bgFilter === 'noir-matrix') {
+        grad.addColorStop(0, '#020806');
+        grad.addColorStop(0.52, '#06241c');
+        grad.addColorStop(1, '#010403');
+      } else {
+        grad.addColorStop(0, '#060712');
+        grad.addColorStop(0.52, '#130b2e');
+        grad.addColorStop(1, '#05060c');
+      }
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, w, h);
+
+      // Holographic Sun / Halo Orb
+      const sunRadius = Math.min(w, h) * (0.16 + energy * 0.04);
+      const sunGrad = ctx.createLinearGradient(0, horizonY - sunRadius * 1.6, 0, horizonY);
+      sunGrad.addColorStop(0, 'rgba(255, 42, 133, 0.85)');
+      sunGrad.addColorStop(1, 'rgba(0, 245, 212, 0.15)');
+      ctx.fillStyle = sunGrad;
+      ctx.beginPath();
+      ctx.arc(w * 0.5, horizonY - sunRadius * 0.35, sunRadius, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Perspective Floor Grid Lines
+      ctx.strokeStyle = state.fx.bgFilter === 'noir-matrix'
+        ? 'rgba(0, 245, 212, 0.45)'
+        : 'rgba(255, 42, 133, 0.5)';
+      ctx.lineWidth = 1.5;
+
+      // Vertical perspective rays
+      const numRays = 14;
+      for (let i = -numRays; i <= numRays; i++) {
+        const spread = i / numRays;
+        ctx.beginPath();
+        ctx.moveTo(w * 0.5 + spread * w * 0.08, horizonY);
+        ctx.lineTo(w * 0.5 + spread * w * 1.45, h);
+        ctx.stroke();
+      }
+
+      // Moving horizontal grid bars
+      const speed = (t * 1.4) % 1;
+      for (let j = 0; j < 14; j++) {
+        const norm = (j + speed) / 14;
+        const y = horizonY + Math.pow(norm, 2.1) * (h - horizonY);
+        ctx.strokeStyle = `rgba(0, 245, 212, ${0.15 + norm * 0.55})`;
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(w, y);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // Draw Video / Animated Subject + Sobel-Like Shape Cutout Outlining & Holo Filters
+    function drawSceneAndCutoutOutlines(w, h, t, energy) {
+      const ow = offscreenCanvas.width;
+      const oh = offscreenCanvas.height;
+      offCtx.clearRect(0, 0, ow, oh);
+
+      if (state.mediaType === 'video' && baseVideoEl.readyState >= 2) {
+        // Cover-fit video into offscreen buffer
+        const vw = baseVideoEl.videoWidth || ow;
+        const vh = baseVideoEl.videoHeight || oh;
+        const scale = Math.max(ow / vw, oh / vh);
+        const dw = vw * scale;
+        const dh = vh * scale;
+        offCtx.drawImage(baseVideoEl, (ow - dw) / 2, (oh - dh) / 2, dw, dh);
+      } else {
+        // Generate dynamic silhouette figure / geometric subject when audio-only or synth mode
+        offCtx.fillStyle = '#000000';
+        offCtx.fillRect(0, 0, ow, oh);
+
+        const cx = ow * 0.5 + Math.sin(t * 1.6) * ow * 0.08;
+        const cy = oh * 0.48 + Math.cos(t * 2.2) * oh * 0.03;
+        const pulse = 1 + energy * 0.22;
+
+        // Torso & Head silhouette + orbiting holo rings for edge-cutout demo
+        offCtx.fillStyle = '#ffffff';
+        offCtx.beginPath();
+        offCtx.arc(cx, cy - oh * 0.13, ow * 0.11 * pulse, 0, Math.PI * 2);
+        offCtx.fill();
+
+        offCtx.beginPath();
+        offCtx.roundRect(cx - ow * 0.18 * pulse, cy - oh * 0.01, ow * 0.36 * pulse, oh * 0.28, 22);
+        offCtx.fill();
+
+        // Floating geometric accent shapes
+        offCtx.strokeStyle = '#00f5d4';
+        offCtx.lineWidth = 4;
+        offCtx.beginPath();
+        offCtx.arc(cx, cy, ow * 0.28 * pulse, t, t + Math.PI * 1.35);
+        offCtx.stroke();
+      }
+
+      // Draw video layer onto main canvas if user uploaded video
+      if (state.mediaType === 'video' && baseVideoEl.readyState >= 2) {
+        ctx.save();
+        if (state.fx.bgFilter === 'noir-matrix') {
+          ctx.filter = 'grayscale(100%) contrast(140%) brightness(75%)';
+        } else if (state.fx.bgFilter === 'vapor-dusk') {
+          ctx.filter = 'hue-rotate(265deg) saturate(160%) brightness(85%)';
+        } else if (state.fx.bgFilter === 'synth-void') {
+          ctx.filter = 'contrast(125%) saturate(135%) brightness(72%)';
+        }
+        const vw = baseVideoEl.videoWidth || w;
+        const vh = baseVideoEl.videoHeight || h;
+        const scale = Math.max(w / vw, h / vh);
+        const dw = vw * scale;
+        const dh = vh * scale;
+        ctx.globalAlpha = state.fx.neonGrid ? 0.62 : 0.95;
+        ctx.drawImage(baseVideoEl, (w - dw) / 2, (h - dh) / 2, dw, dh);
+        ctx.restore();
+      }
+
+      // Edge-Detection Cutout Outline Pass (Outlines shapes in the scene & applies distinct filter)
+      if (state.fx.cutoutOutline) {
+        const imgData = offCtx.getImageData(0, 0, ow, oh);
+        const data = imgData.data;
+        const edgeImg = offCtx.createImageData(ow, oh);
+        const out = edgeImg.data;
+        const thresh = state.fx.edgeThreshold;
+
+        // Primary & secondary neon outline colors based on cutoutFilter
+        let rCol = 0, gCol = 245, bCol = 212;
+        if (state.fx.cutoutFilter === 'thermal-aura') {
+          rCol = 255; gCol = 70; bCol = 140;
+        } else if (state.fx.cutoutFilter === 'clean-outline') {
+          rCol = 255; gCol = 255; bCol = 255;
+        } else if (state.fx.cutoutFilter === 'cyber-pop') {
+          rCol = 255; gCol = 42; bCol = 133;
+        }
+
+        for (let y = 1; y < oh - 1; y++) {
+          for (let x = 1; x < ow - 1; x++) {
+            const idx = (y * ow + x) * 4;
+            const idxRight = idx + 4;
+            const idxDown = idx + ow * 4;
+
+            const luma = data[idx] * 0.3 + data[idx + 1] * 0.59 + data[idx + 2] * 0.11;
+            const lumaR = data[idxRight] * 0.3 + data[idxRight + 1] * 0.59 + data[idxRight + 2] * 0.11;
+            const lumaD = data[idxDown] * 0.3 + data[idxDown + 1] * 0.59 + data[idxDown + 2] * 0.11;
+
+            const gradMag = Math.abs(luma - lumaR) + Math.abs(luma - lumaD);
+
+            if (gradMag > thresh) {
+              // Crisp Neon Cutout Contour
+              out[idx] = rCol;
+              out[idx + 1] = gCol;
+              out[idx + 2] = bCol;
+              out[idx + 3] = 245;
+            } else if (luma > 135 && state.mediaType !== 'video') {
+              // Interior Holo Fill for extracted silhouette
+              out[idx] = 155;
+              out[idx + 1] = 93;
+              out[idx + 2] = 229;
+              out[idx + 3] = 75;
+            }
+          }
+        }
+
+        offCtx.putImageData(edgeImg, 0, 0);
+
+        ctx.save();
+        ctx.globalCompositeOperation = 'screen';
+        const shift = state.fx.holoShift ? state.fx.holoAmount * 14 * (1 + energy) : 0;
+
+        // Holographic chromatic separation pass on the cutout outline
+        if (shift > 0.5) {
+          ctx.globalAlpha = 0.65;
+          ctx.drawImage(offscreenCanvas, -shift, 0, w, h);
+          ctx.globalAlpha = 0.65;
+          ctx.drawImage(offscreenCanvas, shift, 0, w, h);
+        }
+
+        // Core crisp cutout outline
+        ctx.globalAlpha = 0.95;
+        ctx.shadowColor = `rgb(${rCol},${gCol},${bCol})`;
+        ctx.shadowBlur = 16;
+        ctx.drawImage(offscreenCanvas, 0, 0, w, h);
+        ctx.restore();
+      }
+    }
+
+    // Draw TikTok-style Multi-Format Stickers (PNG, Video/HEVC, 3D GLB, Badges)
+    function drawStickers(w, h, t) {
+      for (const stk of state.stickers) {
+        ctx.save();
+        const px = stk.x * w;
+        const py = stk.y * h;
+        ctx.translate(px, py);
+        ctx.rotate(stk.rotation || 0);
+        ctx.scale(stk.scale, stk.scale);
+        ctx.globalAlpha = stk.opacity ?? 1;
+        ctx.globalCompositeOperation = stk.blendMode || 'source-over';
+
+        if (stk.type === 'image' && stk.element) {
+          const iw = 180;
+          const ih = (stk.element.naturalHeight / (stk.element.naturalWidth || 1)) * iw || 180;
+          ctx.drawImage(stk.element, -iw / 2, -ih / 2, iw, ih);
+        } else if (stk.type === 'video' && stk.element && stk.element.readyState >= 2) {
+          const vw = 200;
+          const vh = (stk.element.videoHeight / (stk.element.videoWidth || 1)) * vw || 200;
+          ctx.drawImage(stk.element, -vw / 2, -vh / 2, vw, vh);
+        } else if (stk.type === 'glb' && threeRenderer && activeGlbMesh) {
+          activeGlbMesh.rotation.y = t * 1.4;
+          activeGlbMesh.rotation.x = Math.sin(t * 0.9) * 0.35;
+          threeRenderer.render(threeScene, threeCamera);
+          ctx.drawImage(threeRenderer.domElement, -130, -130, 260, 260);
+        } else if (stk.type === 'badge') {
+          ctx.font = '800 22px "Space Grotesk", sans-serif';
+          const metrics = ctx.measureText(stk.text);
+          const padX = 18;
+          const boxW = metrics.width + padX * 2;
+          const boxH = 44;
+
+          const bgGrad = ctx.createLinearGradient(-boxW / 2, 0, boxW / 2, 0);
+          bgGrad.addColorStop(0, 'rgba(255, 42, 133, 0.85)');
+          bgGrad.addColorStop(1, 'rgba(0, 245, 212, 0.85)');
+          ctx.fillStyle = bgGrad;
+          ctx.beginPath();
+          ctx.roundRect(-boxW / 2, -boxH / 2, boxW, boxH, 14);
+          ctx.fill();
+
+          ctx.fillStyle = '#07080d';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(stk.text, 0, 1);
+        }
+
+        // Selection ring if active sticker
+        if (stk.id === state.selectedStickerId) {
+          ctx.globalCompositeOperation = 'source-over';
+          ctx.strokeStyle = 'rgba(0, 245, 212, 0.75)';
+          ctx.setLineDash([5, 5]);
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(-95, -55, 190, 110);
+        }
+
+        ctx.restore();
+      }
+    }
+
+    // Draw Stylish IRL Pop-In Synced Lyrics
+    function drawSyncedLyrics(w, h, t, energy) {
+      const activeCue = state.lyrics.find(l => t >= l.start && t <= l.end);
+      if (!activeCue) return;
+
+      const elapsed = t - activeCue.start;
+      const cueDuration = Math.max(0.2, activeCue.end - activeCue.start);
+      const progress = Math.min(1, elapsed / cueDuration);
+
+      // Spring pop-in scale curve
+      const popIn = elapsed < 0.22
+        ? 0.65 + 0.42 * Math.sin((elapsed / 0.22) * (Math.PI * 0.65))
+        : 1.0 + (state.fx.beatPulse ? energy * 0.08 : 0);
+
+      ctx.save();
+      ctx.translate(w * 0.5, h * 0.74);
+      ctx.scale(popIn, popIn);
+
+      const maxTextWidth = w * 0.84;
+      const fontSize = Math.max(24, Math.floor(w * 0.058));
+      ctx.font = `800 ${fontSize}px "Space Grotesk", "Inter", sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+
+      // Wrap text cleanly into max 2-3 lines
+      const words = activeCue.text.split(' ');
+      const lines = [];
+      let currentLine = '';
+      for (const word of words) {
+        const testLine = currentLine ? currentLine + ' ' + word : word;
+        if (ctx.measureText(testLine).width > maxTextWidth && currentLine) {
+          lines.push(currentLine);
+          currentLine = word;
+        } else {
+          currentLine = testLine;
+        }
+      }
+      if (currentLine) lines.push(currentLine);
+
+      const lineHeight = fontSize * 1.24;
+      const totalH = lines.length * lineHeight;
+
+      // Style Variations
+      if (state.lyricStyle === 'holo-glass') {
+        const pillW = maxTextWidth + 28;
+        const pillH = totalH + 26;
+        ctx.fillStyle = 'rgba(12, 16, 28, 0.78)';
+        ctx.strokeStyle = 'rgba(0, 245, 212, 0.65)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(-pillW / 2, -pillH / 2, pillW, pillH, 20);
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      lines.forEach((line, idx) => {
+        const yOffset = (idx - (lines.length - 1) / 2) * lineHeight;
+
+        if (state.lyricStyle === 'pop-neon') {
+          // Chromatic offset shadow + bright core
+          ctx.fillStyle = 'rgba(255, 42, 133, 0.85)';
+          ctx.fillText(line, -3, yOffset + 2);
+          ctx.fillStyle = 'rgba(0, 245, 212, 0.85)';
+          ctx.fillText(line, 3, yOffset - 2);
+          ctx.fillStyle = '#ffffff';
+          ctx.shadowColor = '#00f5d4';
+          ctx.shadowBlur = 14;
+          ctx.fillText(line, 0, yOffset);
+        } else if (state.lyricStyle === 'kinetic-bold') {
+          ctx.lineWidth = 7;
+          ctx.strokeStyle = '#07080d';
+          ctx.strokeText(line, 0, yOffset);
+          ctx.fillStyle = idx % 2 === 0 ? '#00f5d4' : '#ff2a85';
+          ctx.fillText(line, 0, yOffset);
+        } else if (state.lyricStyle === 'karaoke-glow') {
+          ctx.fillStyle = 'rgba(255,255,255,0.32)';
+          ctx.fillText(line, 0, yOffset);
+          // Highlight sweep
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(-maxTextWidth / 2, yOffset - lineHeight / 2, maxTextWidth * progress, lineHeight);
+          ctx.clip();
+          ctx.fillStyle = '#00f5d4';
+          ctx.shadowColor = '#00f5d4';
+          ctx.shadowBlur = 12;
+          ctx.fillText(line, 0, yOffset);
+          ctx.restore();
+        } else {
+          ctx.fillStyle = '#ffffff';
+          ctx.fillText(line, 0, yOffset);
+        }
+      });
+
+      ctx.restore();
+    }
+
+    // Draw Brand Signature Watermark
+    function drawBrandSignature(w, h) {
+      if (!state.showSignature || !state.brandSignature.trim()) return;
+      ctx.save();
+      const pad = 18;
+      ctx.font = '700 13px "Space Grotesk", monospace';
+      const text = state.brandSignature.trim();
+      const tw = ctx.measureText(text).width;
+
+      ctx.fillStyle = 'rgba(7, 8, 13, 0.65)';
+      ctx.strokeStyle = 'rgba(0, 245, 212, 0.4)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.roundRect(w - tw - pad - 18, h - 42, tw + 18, 26, 8);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#00f5d4';
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, w - pad - 9, h - 29);
+      ctx.restore();
+    }
+
+    // Main Render Loop
+    function renderLoop(now) {
+      const dt = (now - state.lastFrameTime) / 1000;
+      state.lastFrameTime = now;
+
+      if (state.isPlaying) {
+        if (state.mediaType === 'video' && !baseVideoEl.paused) {
+          state.currentTime = baseVideoEl.currentTime;
+          state.duration = baseVideoEl.duration || state.duration;
+        } else if (state.mediaType === 'audio' && !baseAudioEl.paused) {
+          state.currentTime = baseAudioEl.currentTime;
+          state.duration = baseAudioEl.duration || state.duration;
+        } else {
+          state.currentTime += dt;
+          if (state.currentTime >= state.duration) {
+            state.currentTime = 0;
+          }
+        }
+        updateTimeUI();
+      }
+
+      // Compute audio frequency energy
+      if (analyser && freqData && state.isPlaying) {
+        analyser.getByteFrequencyData(freqData);
+        let sum = 0;
+        for (let i = 0; i < 16; i++) sum += freqData[i];
+        state.beatEnergy = (sum / (16 * 255));
+      } else {
+        state.beatEnergy *= 0.88;
+      }
+
+      const w = canvas.width;
+      const h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+
+      // 1. Background / Neon Grid Pass
+      if (state.fx.neonGrid) {
+        drawNeonGrid(w, h, state.currentTime, state.beatEnergy);
+      } else {
+        ctx.fillStyle = '#07080d';
+        ctx.fillRect(0, 0, w, h);
+      }
+
+      // 2. Scene Media + Cutout Edge Outlining + Holo Dispersion Pass
+      drawSceneAndCutoutOutlines(w, h, state.currentTime, state.beatEnergy);
+
+      // 3. Multi-Format Sticker Layers (PNG, Video/HEVC, 3D GLB, Badges)
+      drawStickers(w, h, state.currentTime);
+
+      // 4. IRL Pop-In Synced Lyrics
+      drawSyncedLyrics(w, h, state.currentTime, state.beatEnergy);
+
+      // 5. Brand Signature Watermark
+      drawBrandSignature(w, h);
+
+      requestAnimationFrame(renderLoop);
+    }
+
+    // ==========================================
+    // 7. STAGE TOUCH / MOUSE STICKER DRAGGING
+    // ==========================================
+    let isDraggingSticker = false;
+
+    function getPointerNormPos(e) {
+      const rect = canvas.getBoundingClientRect();
+      const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+      const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+      return {
+        x: Math.max(0.05, Math.min(0.95, (clientX - rect.left) / rect.width)),
+        y: Math.max(0.05, Math.min(0.95, (clientY - rect.top) / rect.height))
+      };
+    }
+
+    function onStagePointerDown(e) {
+      if (state.stickers.length === 0) return;
+      const pos = getPointerNormPos(e);
+      // Find closest sticker within threshold
+      let closest = null;
+      let minDist = 0.22;
+      for (const stk of state.stickers) {
+        const d = Math.hypot(stk.x - pos.x, stk.y - pos.y);
+        if (d < minDist) {
+          minDist = d;
+          closest = stk;
+        }
+      }
+      if (closest) {
+        state.selectedStickerId = closest.id;
+        isDraggingSticker = true;
+        renderStickerLayersUI();
+      }
+    }
+
+    function onStagePointerMove(e) {
+      if (!isDraggingSticker) return;
+      e.preventDefault();
+      const pos = getPointerNormPos(e);
+      const stk = state.stickers.find(s => s.id === state.selectedStickerId);
+      if (stk) {
+        stk.x = pos.x;
+        stk.y = pos.y;
+      }
+    }
+
+    function onStagePointerUp() {
+      isDraggingSticker = false;
+    }
+
+    canvas.addEventListener('mousedown', onStagePointerDown);
+    window.addEventListener('mousemove', onStagePointerMove);
+    window.addEventListener('mouseup', onStagePointerUp);
+
+    canvas.addEventListener('touchstart', onStagePointerDown, { passive: false });
+    window.addEventListener('touchmove', onStagePointerMove, { passive: false });
+    window.addEventListener('touchend', onStagePointerUp);
+
+    // ==========================================
+    // 8. MULTI-FORMAT FILE UPLOADS (HEVC, PNG, GLB, HTML, TXT)
+    // ==========================================
+    document.getElementById('baseMediaInput').addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      ensureAudioContext();
+
+      const url = URL.createObjectURL(file);
+      state.sourceName = file.name;
+      document.getElementById('stageSourceLabel').textContent = file.name;
+
+      if (file.type.startsWith('video/') || /\.(mov|mp4|webm)$/i.test(file.name)) {
+        state.mediaType = 'video';
+        baseAudioEl.pause();
+        baseVideoEl.src = url;
+        baseVideoEl.muted = false;
+        baseVideoEl.onloadedmetadata = () => {
+          state.duration = baseVideoEl.duration || 16;
+          state.currentTime = 0;
+          updateTimeUI();
+          if (state.isPlaying) safePlayMedia(baseVideoEl);
+        };
+        baseVideoEl.onerror = () => {
+          showToast('Browser could not natively decode this codec (e.g., HEVC on non-Safari). Try MP4/WebM.', 'warn');
+        };
+        if (!mediaElementSourceConnected) {
+          try {
+            const vidSrc = audioCtx.createMediaElementSource(baseVideoEl);
+            vidSrc.connect(analyser);
+            mediaElementSourceConnected = true;
+          } catch (_) {}
+        }
+        showToast(`Loaded video "${file.name}" into cutout shader stage!`, 'success');
+      } else {
+        state.mediaType = 'audio';
+        baseVideoEl.pause();
+        baseAudioEl.src = url;
+        baseAudioEl.onloadedmetadata = () => {
+          state.duration = baseAudioEl.duration || 16;
+          state.currentTime = 0;
+          updateTimeUI();
+          if (state.isPlaying) safePlayMedia(baseAudioEl);
+        };
+        try {
+          const audSrc = audioCtx.createMediaElementSource(baseAudioEl);
+          audSrc.connect(analyser);
+        } catch (_) {}
+        showToast(`Loaded audio "${file.name}" — upcycling with reactive neon holo stage!`, 'success');
+      }
+    });
+
+    document.getElementById('stickerFileInput').addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const ext = file.name.split('.').pop().toLowerCase();
+      const id = 'stk_' + Date.now();
+
+      if (['png', 'jpg', 'jpeg', 'webp', 'gif'].includes(ext)) {
+        const img = new Image();
+        img.src = URL.createObjectURL(file);
+        img.onload = () => {
+          state.stickers.push({
+            id,
+            type: 'image',
+            name: file.name,
+            element: img,
+            x: 0.5,
+            y: 0.35,
+            scale: 1.0,
+            rotation: 0,
+            blendMode: 'source-over',
+            opacity: 1.0
+          });
+          state.selectedStickerId = id;
+          renderStickerLayersUI();
+          showToast(`Sticker "${file.name}" blended onto stage!`, 'success');
+        };
+      } else if (['mp4', 'mov', 'webm'].includes(ext)) {
+        const vid = document.createElement('video');
+        vid.src = URL.createObjectURL(file);
+        vid.loop = true;
+        vid.muted = true;
+        vid.playsInline = true;
+        vid.onloadeddata = () => {
+          safePlayMedia(vid, true);
+          state.stickers.push({
+            id,
+            type: 'video',
+            name: file.name + ' (Video/HEVC)',
+            element: vid,
+            x: 0.5,
+            y: 0.35,
+            scale: 1.0,
+            rotation: 0,
+            blendMode: 'screen',
+            opacity: 0.92
+          });
+          state.selectedStickerId = id;
+          renderStickerLayersUI();
+          showToast(`Video overlay "${file.name}" added with Screen blend!`, 'success');
+        };
+        vid.onerror = () => {
+          showToast('Note: HEVC (.mov) playback requires Safari/Edge hardware support.', 'warn');
+        };
+      } else if (ext === 'glb') {
+        const buffer = await file.arrayBuffer();
+        const loader = new THREE.GLTFLoader();
+        loader.parse(buffer, '', (gltf) => {
+          if (activeGlbMesh) threeScene.remove(activeGlbMesh);
+          activeGlbMesh = gltf.scene;
+          // Auto-center & normalize scale
+          const box = new THREE.Box3().setFromObject(activeGlbMesh);
+          const size = box.getSize(new THREE.Vector3()).length() || 1;
+          const center = box.getCenter(new THREE.Vector3());
+          activeGlbMesh.position.sub(center);
+          activeGlbMesh.scale.setScalar(1.8 / size);
+          threeScene.add(activeGlbMesh);
+
+          add3DStickerLayer(file.name);
+        }, () => {
+          showToast('Could not parse .glb file — loaded fallback 3D Holo Crystal.', 'warn');
+          add3DStickerLayer();
+        });
+      } else if (ext === 'html' || ext === 'htm') {
+        const htmlText = await file.text();
+        const box = document.getElementById('htmlOverlayBox');
+        const frame = document.getElementById('htmlSandboxFrame');
+        frame.srcdoc = htmlText;
+        box.classList.remove('hidden');
+        showToast(`Blended "${file.name}" into sandboxed stage widget!`, 'success');
+      } else if (ext === 'txt') {
+        const rawTxt = await file.text();
+        const lines = rawTxt.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+        if (lines.length > 0) {
+          const step = Math.max(2.2, state.duration / lines.length);
+          state.lyrics = lines.map((line, i) => ({
+            id: 'txt_' + i + '_' + Date.now(),
+            start: Number((i * step).toFixed(1)),
+            end: Number(((i + 1) * step - 0.1).toFixed(1)),
+            text: line.toUpperCase()
+          }));
+          renderLyricsEditor();
+          showToast(`Imported ${lines.length} lyric lines from "${file.name}"!`, 'success');
+        }
+      }
+      e.target.value = '';
+    });
+
+    // ==========================================
+    // 9. UI RENDERERS (LYRICS, STICKERS, USER CARDS)
+    // ==========================================
+    function renderLyricsEditor() {
+      const container = document.getElementById('lyricListContainer');
+      container.innerHTML = '';
+
+      state.lyrics.forEach((cue, index) => {
+        const row = document.createElement('div');
+        row.className = 'p-2.5 rounded-xl bg-void/85 border border-white/10 hover:border-neonCyan/40 flex flex-col gap-2 transition';
+        row.innerHTML = `
+          <div class="flex items-center justify-between gap-2 text-[11px]">
+            <div class="flex items-center gap-1.5 font-mono text-neonCyan">
+              <button class="jump-btn px-1.5 py-0.5 rounded bg-neonCyan/15 hover:bg-neonCyan/30" title="Jump to timestamp">▶</button>
+              <input type="number" step="0.1" value="${cue.start}" class="start-input w-14 bg-panel border border-white/15 rounded px-1.5 py-0.5 text-white" />
+              <span class="text-slate-500">→</span>
+              <input type="number" step="0.1" value="${cue.end}" class="end-input w-14 bg-panel border border-white/15 rounded px-1.5 py-0.5 text-white" />
+              <span class="text-slate-500">s</span>
+            </div>
+            <button class="del-btn text-slate-500 hover:text-rose-400 px-1">✕</button>
+          </div>
+          <input type="text" value="${cue.text.replace(/"/g, '&quot;')}" class="text-input w-full bg-panel/90 border border-white/10 focus:border-neonCyan rounded-lg px-2.5 py-1.5 text-xs font-semibold text-white focus:outline-none" />
+        `;
+
+        row.querySelector('.jump-btn').onclick = () => {
+          state.currentTime = cue.start;
+          if (state.mediaType === 'video') baseVideoEl.currentTime = cue.start;
+          if (state.mediaType === 'audio') baseAudioEl.currentTime = cue.start;
+          updateTimeUI();
+        };
+        row.querySelector('.start-input').onchange = (ev) => {
+          cue.start = parseFloat(ev.target.value) || 0;
+        };
+        row.querySelector('.end-input').onchange = (ev) => {
+          cue.end = parseFloat(ev.target.value) || cue.start + 2;
+        };
+        row.querySelector('.text-input').oninput = (ev) => {
+          cue.text = ev.target.value;
+        };
+        row.querySelector('.del-btn').onclick = () => {
+          state.lyrics.splice(index, 1);
+          renderLyricsEditor();
+        };
+
+        container.appendChild(row);
+      });
+    }
+
+    function renderStickerLayersUI() {
+      const list = document.getElementById('stickerLayersList');
+      list.innerHTML = '';
+
+      if (state.stickers.length === 0) {
+        list.innerHTML = `<div class="text-center text-xs text-slate-500 py-4">No active sticker layers. Upload PNG, Video/HEVC, or 3D GLB above.</div>`;
+        return;
+      }
+
+      state.stickers.forEach((stk, idx) => {
+        const isSelected = stk.id === state.selectedStickerId;
+        const item = document.createElement('div');
+        item.className = `p-2.5 rounded-xl border ${isSelected ? 'border-neonCyan/50 bg-neonCyan/10' : 'border-white/10 bg-void/80'} flex flex-col gap-2 text-xs`;
+        item.innerHTML = `
+          <div class="flex items-center justify-between gap-2">
+            <button class="select-stk font-semibold text-left truncate flex-1 text-white">${stk.name}</button>
+            <select class="blend-select bg-panel border border-white/15 rounded px-1.5 py-0.5 text-[11px] text-slate-300">
+              <option value="source-over" ${stk.blendMode === 'source-over' ? 'selected' : ''}>Normal</option>
+              <option value="screen" ${stk.blendMode === 'screen' ? 'selected' : ''}>Screen</option>
+              <option value="lighter" ${stk.blendMode === 'lighter' ? 'selected' : ''}>Neon Add</option>
+              <option value="overlay" ${stk.blendMode === 'overlay' ? 'selected' : ''}>Overlay</option>
+            </select>
+            <button class="remove-stk text-slate-400 hover:text-rose-400 px-1">✕</button>
+          </div>
+          <div class="flex items-center gap-2 text-[11px] text-slate-400">
+            <span>Scale</span>
+            <input type="range" min="0.3" max="2.5" step="0.05" value="${stk.scale}" class="scale-slider flex-1" />
+          </div>
+        `;
+
+        item.querySelector('.select-stk').onclick = () => {
+          state.selectedStickerId = stk.id;
+          renderStickerLayersUI();
+        };
+        item.querySelector('.blend-select').onchange = (ev) => {
+          stk.blendMode = ev.target.value;
+        };
+        item.querySelector('.scale-slider').oninput = (ev) => {
+          stk.scale = parseFloat(ev.target.value);
+        };
+        item.querySelector('.remove-stk').onclick = () => {
+          state.stickers.splice(idx, 1);
+          renderStickerLayersUI();
+        };
+
+        list.appendChild(item);
+      });
+    }
+
+    // User Library Cards (Saved Sessions + Linked Functions)
+    function loadSavedCards() {
+      try {
+        const raw = localStorage.getItem('sogen_upcycle_cards_v1');
+        if (raw) {
+          state.cards = JSON.parse(raw);
+          return;
+        }
+      } catch (_) {}
+
+      // Default Seed Cards demonstrating data containment & linked functions
+      state.cards = [
+        {
+          id: 'card_seed_1',
+          title: 'Cyberpunk Freestyle #01',
+          createdAt: 'Today • 00:16',
+          cutoutFilter: 'holo-rim',
+          bgFilter: 'synth-void',
+          lyricStyle: 'pop-neon',
+          linkedFunction: 'Stem Splitter & Beat Grid →',
+          lyrics: [
+            { id: 's1', start: 0.5, end: 3.8, text: 'STEP INTO THE NEON GRID ⚡' },
+            { id: 's2', start: 4.0, end: 7.5, text: 'CUTTING SHAPES OUT OF THE NOISE' },
+            { id: 's3', start: 7.8, end: 11.5, text: 'HOLO LAYERS POPPING IRL ✨' },
+            { id: 's4', start: 11.8, end: 15.8, text: 'UPCYCLED SOUND • SOGEN STUDIO' }
+          ]
+        },
+        {
+          id: 'card_seed_2',
+          title: 'Midnight Vocal Hook (Vapor)',
+          createdAt: 'Preset • 00:12',
+          cutoutFilter: 'thermal-aura',
+          bgFilter: 'vapor-dusk',
+          lyricStyle: 'karaoke-glow',
+          linkedFunction: '3D AR Stage Caster →',
+          lyrics: [
+            { id: 'v1', start: 0.4, end: 4.0, text: 'ECHOES IN THE MIDNIGHT RAIN 🌧️' },
+            { id: 'v2', start: 4.2, end: 8.2, text: 'OUTLINED IN CHROME & VIOLET' },
+            { id: 'v3', start: 8.4, end: 12.0, text: 'REMIX THE SIGNAL LIVE' }
+          ]
+        }
+      ];
+    }
+
+    function persistCards() {
+      try {
+        localStorage.setItem('sogen_upcycle_cards_v1', JSON.stringify(state.cards));
+      } catch (_) {}
+    }
+
+    function renderUserCards() {
+      const grid = document.getElementById('cardsGrid');
+      document.getElementById('cardCountBadge').textContent = `${state.cards.length} Cards`;
+      grid.innerHTML = '';
+
+      state.cards.forEach((card) => {
+        const el = document.createElement('div');
+        el.className = 'p-3.5 rounded-xl bg-void/90 border border-white/10 hover:border-neonCyan/45 flex flex-col justify-between gap-2.5 transition group';
+        const previewSnippet = card.lyrics.map(l => l.text).join(' • ');
+
+        el.innerHTML = `
+          <div class="flex flex-col gap-1">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-display font-bold text-xs text-white truncate">${card.title}</span>
+              <span class="text-[10px] text-slate-400 shrink-0">${card.createdAt}</span>
+            </div>
+            <p class="text-[11px] text-slate-400 line-clamp-2 leading-relaxed">${previewSnippet}</p>
+          </div>
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/10">
+            <button class="load-card-btn px-2.5 py-1 rounded-lg bg-neonCyan/15 hover:bg-neonCyan/25 text-neonCyan text-[11px] font-semibold">
+              Load Into Stage
+            </button>
+            <button class="link-fn-btn text-[11px] text-neonPink hover:underline font-medium">
+              ${card.linkedFunction || 'Open Holo Cutout →'}
+            </button>
+          </div>
+        `;
+
+        el.querySelector('.load-card-btn').onclick = () => {
+          state.lyrics = JSON.parse(JSON.stringify(card.lyrics));
+          state.fx.cutoutFilter = card.cutoutFilter || 'holo-rim';
+          state.fx.bgFilter = card.bgFilter || 'synth-void';
+          state.lyricStyle = card.lyricStyle || 'pop-neon';
+          document.getElementById('cutoutFilterSelect').value = state.fx.cutoutFilter;
+          document.getElementById('bgFilterSelect').value = state.fx.bgFilter;
+          document.getElementById('lyricStyleSelect').value = state.lyricStyle;
+          renderLyricsEditor();
+          showToast(`Loaded "${card.title}" onto the upcycle stage!`, 'success');
+        };
+
+        el.querySelector('.link-fn-btn').onclick = () => {
+          // Switch directly to the linked function tab & activate 3D/Holo mode
+          document.querySelector('[data-tab="shaders"]').click();
+          add3DStickerLayer();
+          showToast(`Launched linked module: ${card.linkedFunction}`, 'info');
+        };
+
+        grid.appendChild(el);
+      });
+    }
+
+    // ==========================================
+    // 10. EXPORT & DOWNLOAD ENGINE (WEBM / MP4 / GLB / TXT / JSON)
+    // ==========================================
+    function triggerBlobDownload(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => {
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      }, 200);
+    }
+
+    async function runExportPipeline() {
+      const selectedFormat = document.querySelector('input[name="exportFormat"]:checked')?.value || 'webm';
+      const progressWrap = document.getElementById('exportProgressWrap');
+      const progressBar = document.getElementById('exportProgressBar');
+      const statusText = document.getElementById('exportStatusText');
+      const percentText = document.getElementById('exportPercentText');
+
+      if (selectedFormat === 'txt') {
+        const header = `# ${state.brandSignature}\n# Exported Synced Lyrics\n\n`;
+        const body = state.lyrics.map(l => `[${l.start.toFixed(1)}s - ${l.end.toFixed(1)}s] ${l.text}`).join('\n');
+        triggerBlobDownload(new Blob([header + body], { type: 'text/plain;charset=utf-8' }), 'sogen-upcycled-lyrics.txt');
+        showToast('Downloaded synced lyrics (.txt) with brand signature!', 'success');
+        document.getElementById('exportModal').classList.add('hidden');
+        return;
+      }
+
+      if (selectedFormat === 'json') {
+        const bundle = {
+          signature: state.brandSignature,
+          exportedAt: new Date().toISOString(),
+          aspectRatio: state.aspectRatio,
+          fx: state.fx,
+          lyricStyle: state.lyricStyle,
+          lyrics: state.lyrics
+        };
+        triggerBlobDownload(new Blob([JSON.stringify(bundle, null, 2)], { type: 'application/json' }), 'sogen-upcycle-card.json');
+        showToast('Downloaded portable Upcycle Card (.json)!', 'success');
+        document.getElementById('exportModal').classList.add('hidden');
+        return;
+      }
+
+      if (selectedFormat === 'glb') {
+        if (!activeGlbMesh) createProceduralHoloCrystal();
+        const exporter = new THREE.GLTFExporter();
+        exporter.parse(activeGlbMesh, (result) => {
+          const blob = new Blob([result], { type: 'model/gltf-binary' });
+          triggerBlobDownload(blob, 'sogen-holo-stage-asset.glb');
+          showToast('Exported 3D stage geometry (.glb)!', 'success');
+          document.getElementById('exportModal').classList.add('hidden');
+        }, { binary: true });
+        return;
+      }
+
+      // Video Export (WebM or MP4 via MediaRecorder on Composited Canvas + Audio Stream)
+      ensureAudioContext();
+      progressWrap.classList.remove('hidden');
+      progressWrap.classList.add('flex');
+      progressBar.style.width = '5%';
+      statusText.textContent = 'Recording composited shader stage...';
+      percentText.textContent = '5%';
+
+      const canvasStream = canvas.captureStream(30);
+      if (destStreamNode && destStreamNode.stream) {
+        destStreamNode.stream.getAudioTracks().forEach(track => canvasStream.addTrack(track));
+      }
+
+      let mimeType = 'video/webm;codecs=vp9,opus';
+      let ext = 'webm';
+      if (selectedFormat === 'mp4' && MediaRecorder.isTypeSupported('video/mp4')) {
+        mimeType = 'video/mp4';
+        ext = 'mp4';
+      } else if (!MediaRecorder.isTypeSupported(mimeType)) {
+        mimeType = 'video/webm';
+      }
+
+      const chunks = [];
+      const recorder = new MediaRecorder(canvasStream, { mimeType, videoBitsPerSecond: 4500000 });
+      recorder.ondataavailable = (ev) => { if (ev.data.size > 0) chunks.push(ev.data); };
+
+      recorder.onstop = () => {
+        const blob = new Blob(chunks, { type: mimeType });
+        triggerBlobDownload(blob, `sogen-upcycled.${ext}`);
+        progressWrap.classList.add('hidden');
+        document.getElementById('exportModal').classList.add('hidden');
+        showToast(`Rendered & downloaded "sogen-upcycled.${ext}"!`, 'success');
+      };
+
+      // Play from start for the clip duration (capped at 16s for snappy browser export)
+      const recordDurationMs = Math.min(state.duration, 16) * 1000;
+      state.currentTime = 0;
+      if (state.mediaType === 'video') baseVideoEl.currentTime = 0;
+      if (state.mediaType === 'audio') baseAudioEl.currentTime = 0;
+      if (!state.isPlaying) togglePlayPause();
+
+      recorder.start(200);
+      const startTime = performance.now();
+
+      const progressTimer = setInterval(() => {
+        const pct = Math.min(100, Math.round(((performance.now() - startTime) / recordDurationMs) * 100));
+        progressBar.style.width = pct + '%';
+        percentText.textContent = pct + '%';
+        if (pct >= 100) {
+          clearInterval(progressTimer);
+          if (recorder.state === 'recording') recorder.stop();
+        }
+      }, 150);
+    }
+
+    // ==========================================
+    // 11. EVENT WIRING & BOOTSTRAP
+    // ==========================================
+    function formatTime(sec) {
+      const m = Math.floor(sec / 60);
+      const s = (sec % 60).toFixed(1).padStart(4, '0');
+      return `${String(m).padStart(2, '0')}:${s}`;
+    }
+
+    function updateTimeUI() {
+      document.getElementById('currentTimeDisplay').textContent = formatTime(state.currentTime);
+      document.getElementById('durationDisplay').textContent = formatTime(state.duration);
+      const scrubber = document.getElementById('timelineScrubber');
+      scrubber.value = state.duration > 0 ? (state.currentTime / state.duration) * 100 : 0;
+    }
+
+    function safePlayMedia(mediaEl, isSticker = false) {
+      if (!mediaEl) return;
+      const playPromise = mediaEl.play();
+      if (playPromise !== undefined) {
+        playPromise.catch((err) => {
+          if (err && err.name === 'NotAllowedError') {
+            if (isSticker) {
+              // Retry muted for decorative video stickers if autoplay with audio was blocked
+              mediaEl.muted = true;
+              mediaEl.play().catch(() => {});
+            } else {
+              // Reset play button cleanly if browser blocked unmuted autoplay
+              state.isPlaying = false;
+              const icon = document.getElementById('playIcon');
+              if (icon) {
+                icon.setAttribute('data-lucide', 'play');
+                lucide.createIcons();
+              }
+              showToast('Tap Play to start audio/video playback (browser autoplay protection).', 'info');
+            }
+          }
+        });
+      }
+    }
+
+    function togglePlayPause() {
+      ensureAudioContext();
+      state.isPlaying = !state.isPlaying;
+      const icon = document.getElementById('playIcon');
+      if (state.isPlaying) {
+        icon.setAttribute('data-lucide', 'pause');
+        if (state.mediaType === 'video') safePlayMedia(baseVideoEl);
+        if (state.mediaType === 'audio') safePlayMedia(baseAudioEl);
+      } else {
+        icon.setAttribute('data-lucide', 'play');
+        baseVideoEl.pause();
+        baseAudioEl.pause();
+      }
+      lucide.createIcons();
+    }
+
+    // Wire Controls
+    document.getElementById('btnPlayPause').onclick = togglePlayPause;
+    document.getElementById('btnRecordMic').onclick = toggleLiveTranscription;
+
+    document.getElementById('timelineScrubber').oninput = (e) => {
+      const pct = parseFloat(e.target.value) / 100;
+      state.currentTime = pct * state.duration;
+      if (state.mediaType === 'video') baseVideoEl.currentTime = state.currentTime;
+      if (state.mediaType === 'audio') baseAudioEl.currentTime = state.currentTime;
+      updateTimeUI();
+    };
+
+    document.getElementById('btnDemoBeat').onclick = (e) => {
+      ensureAudioContext();
+      state.synthBeatEnabled = !state.synthBeatEnabled;
+      e.target.textContent = `Synth Beat: ${state.synthBeatEnabled ? 'ON' : 'OFF'}`;
+    };
+
+    document.getElementById('aspectRatioSelect').onchange = (e) => {
+      state.aspectRatio = e.target.value;
+      resizeStageCanvas();
+    };
+
+    document.getElementById('toggleSignature').onchange = (e) => {
+      state.showSignature = e.target.checked;
+    };
+
+    document.getElementById('brandSignatureInput').oninput = (e) => {
+      state.brandSignature = e.target.value;
+      document.getElementById('exportSigPreview').textContent = state.brandSignature;
+    };
+
+    document.getElementById('lyricStyleSelect').onchange = (e) => {
+      state.lyricStyle = e.target.value;
+    };
+
+    document.getElementById('btnAddLyricLine').onclick = () => {
+      const start = Number(state.currentTime.toFixed(1));
+      state.lyrics.push({
+        id: 'l_' + Date.now(),
+        start,
+        end: Number((start + 3.0).toFixed(1)),
+        text: 'NEW UPCYCLED LYRIC LINE ✨'
+      });
+      renderLyricsEditor();
+    };
+
+    // Shader Toggles & Sliders
+    document.getElementById('fxNeonGrid').onchange = (e) => { state.fx.neonGrid = e.target.checked; };
+    document.getElementById('fxCutoutOutline').onchange = (e) => { state.fx.cutoutOutline = e.target.checked; };
+    document.getElementById('fxHoloShift').onchange = (e) => { state.fx.holoShift = e.target.checked; };
+    document.getElementById('fxBeatPulse').onchange = (e) => { state.fx.beatPulse = e.target.checked; };
+    document.getElementById('cutoutFilterSelect').onchange = (e) => { state.fx.cutoutFilter = e.target.value; };
+    document.getElementById('bgFilterSelect').onchange = (e) => { state.fx.bgFilter = e.target.value; };
+
+    document.getElementById('edgeThresholdSlider').oninput = (e) => {
+      state.fx.edgeThreshold = parseInt(e.target.value, 10);
+      document.getElementById('edgeThresholdVal').textContent = state.fx.edgeThreshold;
+    };
+    document.getElementById('holoAmountSlider').oninput = (e) => {
+      const v = parseInt(e.target.value, 10);
+      state.fx.holoAmount = v / 100;
+      document.getElementById('holoAmountVal').textContent = v + '%';
+    };
+
+    // Preset Stickers & 3D Crystal
+    document.querySelectorAll('.preset-sticker-btn').forEach(btn => {
+      btn.onclick = () => {
+        const label = btn.getAttribute('data-preset-sticker');
+        const id = 'stk_' + Date.now();
+        state.stickers.push({
+          id,
+          type: 'badge',
+          name: label,
+          text: label,
+          x: 0.3 + Math.random() * 0.4,
+          y: 0.2 + Math.random() * 0.35,
+          scale: 1.0,
+          rotation: (Math.random() - 0.5) * 0.25,
+          blendMode: 'screen',
+          opacity: 0.95
+        });
+        state.selectedStickerId = id;
+        renderStickerLayersUI();
+      };
+    });
+
+    document.getElementById('btnAddDemoGlb').onclick = () => add3DStickerLayer();
+    document.getElementById('closeHtmlWidget').onclick = () => {
+      document.getElementById('htmlOverlayBox').classList.add('hidden');
+    };
+
+    // Save Current Session as User Card
+    document.getElementById('btnSaveCard').onclick = () => {
+      const cardTitle = state.sourceName.replace(/\.[^/.]+$/, '') + ' #' + (state.cards.length + 1);
+      state.cards.unshift({
+        id: 'card_' + Date.now(),
+        title: cardTitle,
+        createdAt: 'Saved • ' + formatTime(state.duration).slice(0, 5),
+        cutoutFilter: state.fx.cutoutFilter,
+        bgFilter: state.fx.bgFilter,
+        lyricStyle: state.lyricStyle,
+        linkedFunction: '3D Holo Remix Stage →',
+        lyrics: JSON.parse(JSON.stringify(state.lyrics))
+      });
+      persistCards();
+      renderUserCards();
+      showToast(`Saved "${cardTitle}" to your User Cards list!`, 'success');
+    };
+
+    // Export Modal Controls
+    document.getElementById('btnOpenExport').onclick = () => {
+      document.getElementById('exportSigPreview').textContent = state.brandSignature;
+      document.getElementById('exportModal').classList.remove('hidden');
+    };
+    document.getElementById('btnCloseExport').onclick = () => document.getElementById('exportModal').classList.add('hidden');
+    document.getElementById('btnCancelExport').onclick = () => document.getElementById('exportModal').classList.add('hidden');
+    document.getElementById('btnStartExport').onclick = runExportPipeline;
+
+    // Tab Navigation
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.onclick = () => {
+        const target = btn.getAttribute('data-tab');
+        document.querySelectorAll('.tab-btn').forEach(b => {
+          b.className = 'tab-btn py-2.5 px-2 rounded-xl text-slate-400 hover:text-white flex items-center justify-center gap-1.5 transition';
+        });
+        btn.className = 'tab-btn active-tab py-2.5 px-2 rounded-xl bg-neonCyan/20 text-neonCyan border border-neonCyan/30 flex items-center justify-center gap-1.5 transition';
+
+        document.querySelectorAll('.tab-content').forEach(tc => tc.classList.add('hidden'));
+        document.getElementById('tab-' + target).classList.remove('hidden');
+      };
+    });
+
+    // Window Onload Bootstrap
+    window.onload = () => {
+      lucide.createIcons();
+      initThreeEngine();
+      resizeStageCanvas();
+      loadSavedCards();
+      renderLyricsEditor();
+      renderStickerLayersUI();
+      renderUserCards();
+      updateTimeUI();
+      startSynthLoop();
+      requestAnimationFrame(renderLoop);
+    };
+  </script>
+</body>
+</html>
