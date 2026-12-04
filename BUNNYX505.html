@@ -1,0 +1,918 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>⚡ BURNINGXBUNNY 5.0.5 · Ai Desktop</title>
+  <style>
+    /* ----- RESET & BASE ----- */
+    * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    :root {
+      --bg-main: #090716;
+      --glass-bg: rgba(16, 14, 38, 0.88);
+      --glass-border: #4a3a8a;
+      --accent-primary: #b84dff;
+      --accent-secondary: #00f0ff;
+      --accent-warn: #ff7b00;
+      --text-main: #e6e4ff;
+      --text-muted: #9892c8;
+    }
+
+    body.mode-dystopia {
+      --bg-main: #160408;
+      --glass-bg: rgba(36, 8, 14, 0.92);
+      --glass-border: #9a243b;
+      --accent-primary: #ff2a55;
+      --accent-secondary: #ff7b00;
+      --text-main: #ffe6eb;
+      --text-muted: #c98290;
+    }
+
+    body.fx-neon { filter: saturate(1.45) contrast(1.12); }
+    body.zoom-accessible { font-size: 118%; }
+
+    body {
+      background: radial-gradient(circle at 20% 20%, #1e1248 0%, var(--bg-main) 70%);
+      color: var(--text-main);
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, monospace;
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+    }
+
+    /* ----- HOLO / GLITCH / PIXEL ANIMATIONS ----- */
+    @keyframes holoFlicker {
+      0%, 100% { opacity: 0.96; filter: drop-shadow(0 0 8px var(--accent-secondary)); transform: translate(0,0); }
+      49% { opacity: 0.92; filter: drop-shadow(0 0 14px #ff4fd8) hue-rotate(18deg); }
+      50% { opacity: 0.72; transform: translate(-2px, 1px) skewX(-2deg); }
+      52% { opacity: 0.98; transform: translate(2px, -1px) skewX(2deg); }
+    }
+    .holo-glitch { animation: holoFlicker 3s infinite; }
+    .pixelated-fx { image-rendering: pixelated; }
+
+    /* ----- MP4 LOADING / BOOT SCREEN ----- */
+    #bootOverlay {
+      position: fixed; inset: 0; z-index: 99999;
+      background: radial-gradient(circle at center, #1a0d3d 0%, #05040d 85%);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: 20px; text-align: center;
+      transition: opacity 0.45s ease, visibility 0.45s ease;
+    }
+    #bootOverlay.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+    .boot-video-box {
+      width: 100%; max-width: 480px; aspect-ratio: 16/9;
+      border-radius: 18px; border: 2px solid var(--accent-secondary);
+      background: #0a0818; overflow: hidden; position: relative;
+      box-shadow: 0 0 35px rgba(184, 77, 255, 0.45);
+      display: flex; align-items: center; justify-content: center;
+      margin-bottom: 14px;
+    }
+    .boot-video-box video { width: 100%; height: 100%; object-fit: cover; display: none; }
+    .boot-placeholder { padding: 16px; color: var(--accent-secondary); font-size: 0.82rem; }
+    .boot-bar-wrap {
+      width: 100%; max-width: 480px; height: 10px; border-radius: 8px;
+      background: rgba(255,255,255,0.1); overflow: hidden; margin-bottom: 12px;
+      border: 1px solid var(--glass-border);
+    }
+    .boot-bar-fill {
+      height: 100%; width: 0%;
+      background: linear-gradient(90deg, #00f0ff, #b84dff, #ff4fd8);
+      transition: width 0.25s ease;
+    }
+
+    /* ----- TOP HUD BAR ----- */
+    #topHud {
+      position: fixed; top: 0; left: 0; right: 0; height: 38px; z-index: 12000;
+      background: rgba(10, 10, 28, 0.92); backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--glass-border);
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 10px; font-size: 0.72rem;
+    }
+    .pill-btn {
+      background: linear-gradient(90deg, var(--accent-primary), var(--accent-secondary));
+      color: #060512; border: none; border-radius: 12px; padding: 4px 9px;
+      font-weight: 800; font-size: 0.66rem; cursor: pointer; touch-action: manipulation;
+    }
+    .hud-chip {
+      background: rgba(255,255,255,0.08); color: var(--text-main);
+      border: 1px solid var(--glass-border); border-radius: 12px;
+      padding: 4px 8px; font-size: 0.66rem; cursor: pointer; touch-action: manipulation;
+    }
+
+    /* ----- LEFT & RIGHT SIDEBARS (FROM v24) ----- */
+    #leftHud, #rightHud {
+      position: fixed; top: 38px; bottom: 82px; width: 52px; z-index: 11000;
+      background: var(--glass-bg); backdrop-filter: blur(10px);
+      display: flex; flex-direction: column; align-items: center;
+      padding: 6px 2px; gap: 6px; overflow-y: auto;
+    }
+    #leftHud { left: 0; border-right: 1px solid var(--glass-border); }
+    #rightHud { right: 0; border-left: 1px solid var(--glass-border); }
+    .side-btn {
+      background: #1a1a3a; border: 1px solid var(--glass-border); color: var(--text-main);
+      border-radius: 14px; width: 38px; height: 38px; cursor: pointer;
+      font-size: 1.05rem; display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0; touch-action: manipulation;
+    }
+    .side-btn:active { transform: scale(0.92); background: var(--accent-primary); color: #000; }
+
+    /* ----- MAIN DESKTOP CANVAS (SCROLLABLE & TOUCH FRIENDLY) ----- */
+    #desktop {
+      position: fixed; left: 52px; right: 52px; top: 38px; bottom: 82px;
+      overflow-y: auto; overflow-x: hidden; padding: 12px; z-index: 1;
+      touch-action: pan-y;
+    }
+
+    /* iPhone App Folder Grid */
+    .section-banner {
+      display: flex; justify-content: space-between; align-items: center;
+      background: var(--glass-bg); border: 1px solid var(--glass-border);
+      border-radius: 14px; padding: 8px 12px; margin-bottom: 10px;
+      font-size: 0.78rem; font-weight: 700; color: var(--accent-secondary);
+    }
+    #repoFoldersGrid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(82px, 1fr));
+      gap: 12px; margin-bottom: 18px;
+    }
+    .ios-folder {
+      display: flex; flex-direction: column; align-items: center; cursor: pointer;
+      padding: 6px; border-radius: 16px; background: rgba(255,255,255,0.04);
+      border: 1px solid transparent; transition: 0.15s; touch-action: manipulation;
+    }
+    .ios-folder:hover, .ios-folder:active {
+      background: rgba(184, 77, 255, 0.16); border-color: var(--accent-secondary);
+    }
+    .ios-folder-box {
+      width: 58px; height: 58px; border-radius: 16px;
+      background: rgba(26, 22, 58, 0.85); border: 1px solid var(--glass-border);
+      padding: 5px; display: grid; grid-template-columns: repeat(2, 1fr); gap: 3px;
+      box-shadow: 0 6px 16px rgba(0,0,0,0.6); position: relative; margin-bottom: 5px;
+    }
+    .mini-app-dot {
+      background: rgba(0, 240, 255, 0.2); border-radius: 5px;
+      display: flex; align-items: center; justify-content: center; font-size: 11px;
+    }
+    .folder-count-pill {
+      position: absolute; top: -5px; right: -5px;
+      background: var(--accent-primary); color: #050510;
+      font-size: 0.6rem; font-weight: 800; padding: 1px 5px; border-radius: 10px;
+    }
+    .ios-folder-label {
+      font-size: 0.68rem; font-weight: 600; text-align: center;
+      max-width: 78px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+
+    /* ----- FOLDER MODAL / POPUP (SHOWS ALL NAME.html APPS INSIDE) ----- */
+    .glass-modal {
+      display: none; position: fixed; inset: 0; z-index: 30000;
+      background: rgba(5, 4, 15, 0.78); backdrop-filter: blur(8px);
+      align-items: center; justify-content: center; padding: 14px;
+    }
+    .glass-modal.active { display: flex; }
+    .glass-modal-card {
+      background: var(--glass-bg); border: 1px solid var(--accent-secondary);
+      border-radius: 22px; padding: 16px; width: 100%; max-width: 560px;
+      max-height: 82vh; overflow-y: auto; box-shadow: 0 12px 45px rgba(0,0,0,0.85);
+    }
+    .modal-head {
+      display: flex; justify-content: space-between; align-items: center;
+      border-bottom: 1px solid var(--glass-border); padding-bottom: 8px; margin-bottom: 12px;
+    }
+    .folder-apps-grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 10px;
+    }
+    .app-entry {
+      display: flex; flex-direction: column; align-items: center; padding: 8px 4px;
+      background: rgba(255,255,255,0.06); border: 1px solid var(--glass-border);
+      border-radius: 14px; cursor: pointer; touch-action: manipulation;
+    }
+    .app-entry:active { transform: scale(0.94); background: var(--accent-primary); color: #000; }
+    .app-entry-icon { font-size: 1.6rem; margin-bottom: 4px; }
+    .app-entry-name {
+      font-size: 0.66rem; font-weight: 700; text-align: center;
+      max-width: 78px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+
+    /* ----- FLOATING APP PREVIEW WINDOW (DRAGGABLE & RESIZABLE) ----- */
+    .window {
+      position: fixed; top: 54px; left: 60px; width: calc(100% - 120px); max-width: 680px;
+      height: 62vh; background: var(--glass-bg); backdrop-filter: blur(12px);
+      border: 1px solid var(--accent-secondary); border-radius: 16px;
+      box-shadow: 0 12px 45px rgba(0,0,0,0.9); display: flex; flex-direction: column;
+      overflow: hidden; z-index: 25000; resize: both;
+    }
+    .window-header {
+      display: flex; align-items: center; justify-content: space-between;
+      background: rgba(25, 20, 65, 0.95); padding: 8px 12px;
+      border-bottom: 1px solid var(--glass-border); cursor: grab;
+      font-size: 0.78rem; font-weight: 700; touch-action: none;
+    }
+    .window-content { flex: 1; display: flex; flex-direction: column; overflow: hidden; background: #070512; }
+    .window-content iframe { width: 100%; height: 100%; border: none; background: #070512; }
+
+    /* ----- SHELTER MONITOR & JRPG CONSOLE CARD ----- */
+    .hud-card {
+      background: var(--glass-bg); border: 1px solid var(--glass-border);
+      border-radius: 16px; padding: 12px; margin-bottom: 14px;
+    }
+    .orange-alert {
+      background: rgba(255, 123, 0, 0.16); border: 1px solid #ff7b00;
+      border-left: 4px solid #ff7b00; border-radius: 12px;
+      padding: 9px; font-size: 0.72rem; color: #ffd8b0; margin-bottom: 10px;
+    }
+    .preset-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 10px; }
+    .preset-btn {
+      padding: 7px 4px; border-radius: 10px; border: 1px solid var(--glass-border);
+      background: rgba(255,255,255,0.06); color: var(--text-main);
+      font-size: 0.66rem; font-weight: 700; cursor: pointer; touch-action: manipulation;
+    }
+    .preset-btn.active {
+      background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
+      color: #050510; border-color: transparent;
+    }
+    input[type="range"]#scenarioSlider {
+      -webkit-appearance: none; width: 100%; height: 12px; border-radius: 8px;
+      background: linear-gradient(90deg, #00f0ff, #b84dff, #ff7b00, #ff2a55);
+      outline: none; margin: 6px 0 10px;
+    }
+    input[type="range"]#scenarioSlider::-webkit-slider-thumb {
+      -webkit-appearance: none; width: 24px; height: 24px; border-radius: 50%;
+      background: #fff; border: 3px solid var(--accent-primary); cursor: pointer;
+    }
+    .kpi-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    @media (min-width: 720px) { .kpi-grid { grid-template-columns: repeat(4, 1fr); } }
+    .kpi-box { background: rgba(0,0,0,0.4); border: 1px solid var(--glass-border); border-radius: 12px; padding: 8px; }
+    .kpi-label { font-size: 0.64rem; color: var(--text-muted); }
+    .kpi-val { font-size: 0.98rem; font-weight: 800; margin-top: 2px; }
+
+    /* ----- LARGE RPG VISUAL NOVEL DIALOGUE BOX ----- */
+    #rpgNovelBox {
+      position: fixed; bottom: 44px; left: 56px; right: 56px;
+      min-height: 92px; max-height: 132px;
+      background: rgba(14, 11, 36, 0.94); backdrop-filter: blur(14px);
+      border: 2px solid var(--accent-primary); border-radius: 18px;
+      padding: 10px 14px; z-index: 10500;
+      display: flex; align-items: center; gap: 12px;
+      box-shadow: 0 0 28px rgba(184, 77, 255, 0.45);
+    }
+    #novelPortrait {
+      width: 74px; height: 74px; flex-shrink: 0; border-radius: 14px;
+      background: rgba(0,0,0,0.35); border: 1px solid var(--accent-secondary);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 2.6rem; overflow: hidden; cursor: pointer;
+    }
+    #novelPortrait img { width: 100%; height: 100%; object-fit: contain; }
+    .novel-text-area { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+    .novel-nameplate {
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 0.8rem; font-weight: 800; color: var(--accent-secondary);
+    }
+    #novelDialogueText {
+      font-size: 0.82rem; line-height: 1.35; color: var(--text-main);
+      overflow-y: auto; max-height: 68px;
+    }
+
+    /* ----- BOTTOM DOCK ----- */
+    #dockBar {
+      position: fixed; bottom: 0; left: 52px; right: 52px; height: 40px;
+      background: rgba(10, 10, 28, 0.94); border-top: 1px solid var(--glass-border);
+      z-index: 11000; display: flex; align-items: center; justify-content: center; gap: 10px;
+    }
+    .dock-item {
+      width: 32px; height: 32px; border-radius: 9px;
+      background: #1a1a3a; border: 1px solid var(--glass-border);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.1rem; cursor: pointer; touch-action: manipulation;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- MP4 BOOT / LOADING OVERLAY -->
+  <div id="bootOverlay">
+    <h2 style="color:var(--accent-secondary); letter-spacing:1.5px; margin-bottom:10px;">⚡ BURNINGXBUNNY 5.0.5</h2>
+    <div class="boot-video-box">
+      <video id="bootVideo" playsinline muted loop></video>
+      <div class="boot-placeholder" id="bootPlaceholder">
+        🎬 <strong>MP4 BOOT SEQUENCE SLOT</strong><br/>
+        <span style="font-size:0.72rem; color:var(--text-muted);">Load your custom intro .mp4 or launch directly into the OS</span>
+      </div>
+    </div>
+    <div class="boot-bar-wrap"><div class="boot-bar-fill" id="bootProgress"></div></div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:center;">
+      <button class="hud-chip" onclick="document.getElementById('mp4BootInput').click()">🎞️ Load Intro .MP4</button>
+      <button class="pill-btn" onclick="finishBoot()">▶ Enter BURNINGXBUNNY OS</button>
+      <input type="file" id="mp4BootInput" accept="video/mp4,video/*" style="display:none" />
+    </div>
+  </div>
+
+  <!-- TOP STATUS BAR -->
+  <div id="topHud">
+    <div style="font-weight:800; color:var(--accent-secondary);">🐰 BURNINGXBUNNY 5.0.5</div>
+    <div style="display:flex; gap:5px; align-items:center;">
+      <button class="hud-chip" onclick="document.getElementById('bootOverlay').classList.remove('hidden')">🎬 Boot</button>
+      <button class="hud-chip" onclick="document.body.classList.toggle('fx-neon')">🌈 Neon</button>
+      <button class="hud-chip" onclick="document.body.classList.toggle('zoom-accessible')">🔍 Zoom</button>
+      <button class="pill-btn" onclick="document.body.classList.toggle('mode-dystopia')">⚡ Mode</button>
+    </div>
+  </div>
+
+  <!-- LEFT SIDEBAR -->
+  <div id="leftHud">
+    <button class="side-btn" onclick="openCateyeModal()" title="CATeye Cutout & Upload Studio">👁️</button>
+    <button class="side-btn" onclick="fetchAllUserRepos()" title="Sync All GitHub Repos">🔄</button>
+    <button class="side-btn" onclick="openAppPreview('https://google.de', '🌐 Browser', false)" title="Browser">🌐</button>
+    <button class="side-btn" onclick="document.getElementById('assetUploadInput').click()" title="Upload Photo / File">📤</button>
+    <input type="file" id="assetUploadInput" style="display:none" multiple />
+  </div>
+
+  <!-- RIGHT SIDEBAR -->
+  <div id="rightHud">
+    <button class="side-btn" onclick="openCateyeModal()" title="Avatar Cutout Studio">✂️</button>
+    <button class="side-btn" onclick="clipToNote()" title="Cat Clip to Notes">🐱</button>
+    <button class="side-btn" onclick="openNotesModal()" title="Notebook">📝</button>
+    <button class="side-btn" onclick="downloadSelfContainedHtml()" title="Download Code with Embedded Uploads">📥</button>
+    <button class="side-btn" onclick="resetSavedState()" title="Reset State" style="background:#4a1a1a;">⟳</button>
+  </div>
+
+  <!-- MAIN SCROLLABLE DESKTOP -->
+  <div id="desktop">
+    <!-- ALL REPOSITORIES AS IPHONE APP FOLDERS -->
+    <div class="section-banner">
+      <span>📱 GITHUB REPOSITORIES AS APP FOLDERS (worldpeacebtn)</span>
+      <span id="repoFolderStatus">Fetching repos...</span>
+    </div>
+    <div id="repoFoldersGrid"></div>
+
+    <!-- BILLWERDER-MOORFLEET SHELTER MONITOR & JRPG CONSOLE -->
+    <div class="hud-card">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+        <strong style="font-size:0.84rem; color:var(--accent-secondary);">🏢 SHELTER MONITOR // BILLWERDER-MOORFLEET (300 PLACES)</strong>
+        <span id="endingTag" style="font-size:0.68rem; font-weight:800; color:#00e676;">OPTIMAL UTOPIA</span>
+      </div>
+
+      <div class="orange-alert">
+        ⚠️ <strong>RESEARCH DISCLAIMER:</strong> Numbers model a 151-day winter season (~3,600 m², €0.13–€0.17/kWh). Missing longitudinal shelter health tracking means actual chronic illness and mortality figures may vary.
+      </div>
+
+      <div class="preset-row">
+        <button class="preset-btn active" onclick="setScenario(0)">1. 24/7 Best Care</button>
+        <button class="preset-btn" onclick="setScenario(33)">2. AI + Security</button>
+        <button class="preset-btn" onclick="setScenario(66)">3. Centrist 150/150</button>
+        <button class="preset-btn" onclick="setScenario(100)">4. Dystopian Lv.5</button>
+      </div>
+
+      <input type="range" id="scenarioSlider" min="0" max="100" value="0" oninput="updateSimulation(this.value)" />
+
+      <div class="kpi-grid">
+        <div class="kpi-box"><div class="kpi-label">Heating + Decay</div><div class="kpi-val" id="kpiCost" style="color:#00f0ff;">€24,300</div></div>
+        <div class="kpi-box"><div class="kpi-label">Staffing + Ops</div><div class="kpi-val" id="kpiStaff" style="color:#b84dff;">€142,000</div></div>
+        <div class="kpi-box"><div class="kpi-label">Mold / Toxin Risk</div><div class="kpi-val" id="kpiMold" style="color:#00e676;">8% (Clean)</div></div>
+        <div class="kpi-box"><div class="kpi-label">Residents (300)</div><div class="kpi-val" id="kpiHealth" style="color:#ffd700;">264 Healthy / 0 Risk</div></div>
+      </div>
+
+      <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:10px;">
+        <button class="hud-chip" onclick="dispatchTeam('🛡️ Guardian Security', 'Perimeter & Door Sweep')">🛡️ Guardian Security</button>
+        <button class="hud-chip" onclick="dispatchTeam('🤝 Social Care Team', '24/7 Resident Support')">🤝 Social Workers</button>
+        <button class="hud-chip" onclick="dispatchTeam('🔧 HVAC Techs', 'Lock Radiators to 3.0')">🔧 Facility Techs</button>
+        <button class="hud-chip" onclick="dispatchTeam('🌬️ Air Unit', '5-Min Stoßlüften')">🌬️ Airing Sweep</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- LARGE RPG VISUAL NOVEL DIALOGUE BOX -->
+  <div id="rpgNovelBox">
+    <div id="novelPortrait" class="holo-glitch" onclick="switchActiveCharacter()" title="Tap to switch M0uZ3 / Fox">🐰</div>
+    <div class="novel-text-area">
+      <div class="novel-nameplate">
+        <span id="novelSpeakerName">🐰 M0uZ3 // SHELTER DETECTIVE</span>
+        <div style="display:flex; gap:5px;">
+          <button class="hud-chip" onclick="openCateyeModal()">✂️ Cutout/Sprite</button>
+          <button class="pill-btn" onclick="clipToNote()">🐱 CLIP</button>
+        </div>
+      </div>
+      <div id="novelDialogueText">
+        "Tap any repository folder above to browse its NAME.html apps with live preview, or upload your Bunny/Fox sprites in CATeye!"
+      </div>
+    </div>
+  </div>
+
+  <!-- BOTTOM DOCK -->
+  <div id="dockBar">
+    <div class="dock-item" onclick="openFolderByName('Ai')" title="Ai Folder">⚡</div>
+    <div class="dock-item" onclick="openFolderByName('GameHUD')" title="GameHUD Folder">⚔️</div>
+    <div class="dock-item" onclick="openFolderByName('BunnyXDetective')" title="BunnyXDetective Folder">🐰</div>
+    <div class="dock-item" onclick="openCateyeModal()" title="CATeye Library">👁️</div>
+    <div class="dock-item" onclick="downloadSelfContainedHtml()" title="Download Code with Uploads">📥</div>
+  </div>
+
+  <!-- FOLDER CONTENTS MODAL (SHOWS ALL NAME.html APPS) -->
+  <div class="glass-modal" id="folderModal">
+    <div class="glass-modal-card">
+      <div class="modal-head">
+        <strong id="folderModalTitle" style="color:var(--accent-secondary);">📁 Repository Apps</strong>
+        <button class="hud-chip" onclick="document.getElementById('folderModal').classList.remove('active')">✕ Close</button>
+      </div>
+      <div class="folder-apps-grid" id="folderAppsGrid"></div>
+    </div>
+  </div>
+
+  <!-- CATEYE CUTOUT & FILE REPLACEMENT MODAL -->
+  <div class="glass-modal" id="cateyeModal">
+    <div class="glass-modal-card">
+      <div class="modal-head">
+        <strong style="color:var(--accent-secondary);">👁️ CATEYE CUTOUT STUDIO & LIBRARY (BunnyXDetective/0)</strong>
+        <button class="hud-chip" onclick="document.getElementById('cateyeModal').classList.remove('active')">✕ Close</button>
+      </div>
+
+      <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:12px;">
+        <canvas id="cutoutCanvas" width="120" height="120" style="border-radius:14px; border:1px dashed var(--accent-secondary); background:#14102c;"></canvas>
+        <div style="flex:1; min-width:190px; display:flex; flex-direction:column; gap:6px;">
+          <input type="text" id="avatarNameField" value="M0uZ3" placeholder="Avatar Name (e.g. M0uZ3, Fox)" style="padding:6px; border-radius:8px; border:1px solid var(--glass-border); background:#0a081a; color:#fff;" />
+          <label style="font-size:0.68rem;">Background Cutout Tolerance:
+            <input type="range" id="cutoutTolerance" min="0" max="140" value="45" style="width:100%;" oninput="processSpriteCanvas()" />
+          </label>
+          <select id="spriteFxMode" onchange="processSpriteCanvas()" style="padding:6px; border-radius:8px; border:1px solid var(--glass-border); background:#0a081a; color:#fff;">
+            <option value="holo">✨ Holo Glitch + Flicker</option>
+            <option value="neon">🌈 Cyber Neon Glow</option>
+            <option value="pixel">👾 Pixelated Retro</option>
+            <option value="dystopia">🩸 Red Dystopia</option>
+            <option value="clean">📷 Clean Cutout Only</option>
+          </select>
+          <div style="display:flex; gap:5px; flex-wrap:wrap;">
+            <button class="hud-chip" onclick="document.getElementById('assetUploadInput').click()">📤 Upload / Replace</button>
+            <button class="pill-btn" onclick="equipCutoutToNovel()">🎭 Equip to Novel Box</button>
+            <button class="hud-chip" onclick="saveCurrentToCateye()">💾 Save to Library</button>
+          </div>
+        </div>
+      </div>
+
+      <div style="font-size:0.74rem; font-weight:700; color:var(--accent-secondary); margin-bottom:6px;">
+        Saved & Fetched CATeye Assets (Tap to Equip or Replace):
+      </div>
+      <div class="folder-apps-grid" id="cateyeLibraryGrid"></div>
+    </div>
+  </div>
+
+  <!-- NOTEBOOK MODAL -->
+  <div class="glass-modal" id="notesModal">
+    <div class="glass-modal-card">
+      <div class="modal-head">
+        <strong style="color:var(--accent-secondary);">📝 AUTO-TAGGED SHELTER NOTES</strong>
+        <button class="hud-chip" onclick="document.getElementById('notesModal').classList.remove('active')">✕ Close</button>
+      </div>
+      <textarea id="noteTextarea" style="width:100%; height:110px; background:#090716; color:#fff; border:1px solid var(--glass-border); border-radius:10px; padding:8px; margin-bottom:8px;"></textarea>
+      <button class="pill-btn" onclick="saveNoteEntry()">💾 Save Note</button>
+      <div id="notesHistory" style="margin-top:10px; display:flex; flex-direction:column; gap:6px;"></div>
+    </div>
+  </div>
+
+  <!-- EMBEDDED USER DATA PAYLOAD (UPDATED AUTOMATICALLY WHEN YOU DOWNLOAD CODE) -->
+  <script id="embeddedStateJson" type="application/json">
+    {
+      "avatarName": "M0uZ3",
+      "equippedSprite": "",
+      "cateyeAssets": [],
+      "notes": []
+    }
+  </script>
+
+  <script>
+    const GITHUB_USER = 'worldpeacebtn';
+    let repoFolders = {}; // { repoName: [ { name, rawUrl, path } ] }
+    let activeImg = null;
+    let processedSpriteDataUrl = '';
+    let activeFileName = 'M0uZ3.png';
+    let isFox = false;
+
+    // Load embedded state (from downloaded HTML or localStorage)
+    let appState = { avatarName: 'M0uZ3', equippedSprite: '', cateyeAssets: [], notes: [] };
+    try {
+      const embedded = JSON.parse(document.getElementById('embeddedStateJson').textContent || '{}');
+      const local = JSON.parse(localStorage.getItem('bxb_v505_state') || 'null');
+      appState = local || embedded || appState;
+    } catch (e) {}
+
+    // ===== 1. MP4 LOADING / BOOT SEQUENCE =====
+    (function runBootBar() {
+      const bar = document.getElementById('bootProgress');
+      let pct = 0;
+      const timer = setInterval(() => {
+        pct += 25;
+        bar.style.width = Math.min(100, pct) + '%';
+        if (pct >= 100) clearInterval(timer);
+      }, 220);
+    })();
+
+    document.getElementById('mp4BootInput').addEventListener('change', e => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const vid = document.getElementById('bootVideo');
+      vid.src = URL.createObjectURL(file);
+      vid.style.display = 'block';
+      document.getElementById('bootPlaceholder').style.display = 'none';
+      vid.play().catch(() => {});
+    });
+
+    function finishBoot() {
+      document.getElementById('bootOverlay').classList.add('hidden');
+    }
+
+    // ===== 2. FETCH ALL REPOSITORIES OF worldpeacebtn AS IPHONE FOLDERS =====
+    async function fetchAllUserRepos() {
+      const statusEl = document.getElementById('repoFolderStatus');
+      const grid = document.getElementById('repoFoldersGrid');
+      statusEl.textContent = 'Syncing repos...';
+
+      try {
+        const res = await fetch(`https://github.com{GITHUB_USER}/repos?per_page=100`);
+        if (!res.ok) throw new Error('GitHub API limit');
+        const repos = await res.json();
+
+        repoFolders = {};
+        for (const repo of repos) {
+          const rName = repo.name;
+          const branch = repo.default_branch || 'main';
+          const filesRes = await fetch(`https://github.com{GITHUB_USER}/${rName}/contents`);
+          let htmlApps = [];
+          if (filesRes.ok) {
+            const items = await filesRes.json();
+            if (Array.isArray(items)) {
+              htmlApps = items
+                .filter(f => f.type === 'file' && f.name.toLowerCase().endsWith('.html'))
+                .map(f => ({
+                  name: f.name.replace(/\.html$/i, ''),
+                  rawUrl: `https://githubusercontent.com{GITHUB_USER}/${rName}/${branch}/${f.path}`
+                }));
+
+              // Also check subfolder "0" inside BunnyXDetective for CATeye assets
+              if (rName === 'BunnyXDetective') {
+                const sub0 = await fetch(`https://github.com{GITHUB_USER}/${rName}/contents/0`);
+                if (sub0.ok) {
+                  const subItems = await sub0.json();
+                  if (Array.isArray(subItems)) {
+                    subItems.filter(x => x.type === 'file').forEach(x => {
+                      const raw = `https://githubusercontent.com{GITHUB_USER}/${rName}/${branch}/${x.path}`;
+                      if (!appState.cateyeAssets.some(a => a.url === raw)) {
+                        appState.cateyeAssets.push({
+                          name: x.name.replace(/\.[^/.]+$/, ''),
+                          url: raw,
+                          isImage: /\.(png|jpg|jpeg|gif|webp|svg)$/i.test(x.name)
+                        });
+                      }
+                    });
+                  }
+                }
+              }
+            }
+          }
+          repoFolders[rName] = htmlApps;
+        }
+        statusEl.textContent = `${Object.keys(repoFolders).length} Repo Folders`;
+        renderRepoFolders();
+        renderCateyeLibrary();
+      } catch (err) {
+        statusEl.textContent = 'Offline Fallback Folders';
+        repoFolders = {
+          Ai: [
+            { name: 'CREATORBOARD', rawUrl: 'https://githubusercontent.com' },
+            { name: 'MUSICSHELL0', rawUrl: 'https://githubusercontent.com' },
+            { name: 'COSMICSHELL0', rawUrl: 'https://githubusercontent.com' }
+          ],
+          GameHUD: [
+            { name: 'index', rawUrl: 'https://githubusercontent.com' }
+          ],
+          BunnyXDetective: []
+        };
+        renderRepoFolders();
+      }
+    }
+
+    function renderRepoFolders() {
+      const grid = document.getElementById('repoFoldersGrid');
+      const names = Object.keys(repoFolders);
+      grid.innerHTML = names.map(rName => {
+        const apps = repoFolders[rName] || [];
+        return `
+          <div class="ios-folder" onclick="openFolderByName('${rName}')">
+            <div class="ios-folder-box">
+              <span class="folder-count-pill">${apps.length}</span>
+              <div class="mini-app-dot">⚡</div>
+              <div class="mini-app-dot">🎮</div>
+              <div class="mini-app-dot">🎵</div>
+              <div class="mini-app-dot">✨</div>
+            </div>
+            <div class="ios-folder-label">${rName}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function openFolderByName(repoName) {
+      const apps = repoFolders[repoName] || [];
+      document.getElementById('folderModalTitle').textContent = `📁 ${repoName} (${apps.length} Apps)`;
+      const grid = document.getElementById('folderAppsGrid');
+      if (!apps.length) {
+        grid.innerHTML = `<div style="grid-column:1/-1; font-size:0.76rem; color:var(--text-muted);">No .html apps found in ${repoName} root yet.</div>`;
+      } else {
+        grid.innerHTML = apps.map(app => `
+          <div class="app-entry" onclick="document.getElementById('folderModal').classList.remove('active'); openAppPreview('${app.rawUrl}', '⚡ ${repoName} / ${app.name}', true);">
+            <div class="app-entry-icon">📄</div>
+            <div class="app-entry-name">${app.name}</div>
+          </div>
+        `).join('');
+      }
+      document.getElementById('folderModal').classList.add('active');
+    }
+
+    // ===== 3. WORKING LIVE APP PREVIEW WINDOW (FETCHES RAW HTML INTO SRCDOC) =====
+    async function openAppPreview(url, title, isGithubRaw = true) {
+      const old = document.getElementById('activePreviewWindow');
+      if (old) old.remove();
+
+      const win = document.createElement('div');
+      win.className = 'window';
+      win.id = 'activePreviewWindow';
+      win.innerHTML = `
+        <div class="window-header" id="winDragBar">
+          <span>${title}</span>
+          <div style="display:flex; gap:6px;">
+            <button class="hud-chip" onclick="window.open('${url}', '_blank')">↗ Tab</button>
+            <button class="hud-chip" onclick="this.closest('.window').remove()">✕</button>
+          </div>
+        </div>
+        <div class="window-content">
+          <iframe id="previewFrame" sandbox="allow-scripts allow-forms allow-same-origin"></iframe>
+        </div>
+      `;
+      document.body.appendChild(win);
+
+      const frame = win.querySelector('#previewFrame');
+      if (isGithubRaw) {
+        try {
+          const res = await fetch(url);
+          const htmlCode = await res.text();
+          frame.srcdoc = htmlCode;
+        } catch (e) {
+          frame.src = url;
+        }
+      } else {
+        frame.src = url;
+      }
+
+      // Touch + Mouse Dragging for Window
+      const bar = win.querySelector('#winDragBar');
+      let ox = 0, oy = 0, dragging = false;
+      const startDrag = (cx, cy) => { dragging = true; const r = win.getBoundingClientRect(); ox = cx - r.left; oy = cy - r.top; };
+      const moveDrag = (cx, cy) => {
+        if (!dragging) return;
+        win.style.left = Math.max(6, Math.min(window.innerWidth - 180, cx - ox)) + 'px';
+        win.style.top = Math.max(40, Math.min(window.innerHeight - 140, cy - oy)) + 'px';
+      };
+      bar.addEventListener('mousedown', e => startDrag(e.clientX, e.clientY));
+      document.addEventListener('mousemove', e => moveDrag(e.clientX, e.clientY));
+      document.addEventListener('mouseup', () => dragging = false);
+      bar.addEventListener('touchstart', e => startDrag(e.touches[0].clientX, e.touches[0].clientY), { passive: true });
+      document.addEventListener('touchmove', e => moveDrag(e.touches[0].clientX, e.touches[0].clientY), { passive: true });
+      document.addEventListener('touchend', () => dragging = false);
+    }
+
+    // ===== 4. CATEYE BACKGROUND CUTOUT & FILE REPLACEMENT STUDIO =====
+    function openCateyeModal() {
+      renderCateyeLibrary();
+      document.getElementById('cateyeModal').classList.add('active');
+    }
+
+    document.getElementById('assetUploadInput').addEventListener('change', e => {
+      const files = Array.from(e.target.files);
+      if (!files.length) return;
+      files.forEach((file, i) => {
+        activeFileName = file.name;
+        const reader = new FileReader();
+        reader.onload = ev => {
+          if (file.type.startsWith('image/')) {
+            const img = new Image();
+            img.onload = () => {
+              activeImg = img;
+              processSpriteCanvas();
+              if (i === 0) openCateyeModal();
+            };
+            img.src = ev.target.result;
+          } else {
+            appState.cateyeAssets.unshift({ name: file.name, url: ev.target.result, isImage: false });
+            persistState();
+            renderCateyeLibrary();
+            openCateyeModal();
+          }
+        };
+        reader.readAsDataURL(file);
+      });
+    });
+
+    function processSpriteCanvas() {
+      if (!activeImg) return;
+      const canvas = document.getElementById('cutoutCanvas');
+      const ctx = canvas.getContext('2d');
+      const tol = Number(document.getElementById('cutoutTolerance').value);
+      const fx = document.getElementById('spriteFxMode').value;
+
+      const scale = Math.min(120 / activeImg.width, 120 / activeImg.height);
+      const w = Math.max(1, Math.round(activeImg.width * scale));
+      const h = Math.max(1, Math.round(activeImg.height * scale));
+      canvas.width = w;
+      canvas.height = h;
+      ctx.clearRect(0, 0, w, h);
+      ctx.drawImage(activeImg, 0, 0, w, h);
+
+      const imgData = ctx.getImageData(0, 0, w, h);
+      const d = imgData.data;
+      const bgR = d[0], bgG = d[1], bgB = d[2];
+
+      for (let i = 0; i < d.length; i += 4) {
+        const dist = Math.hypot(d[i] - bgR, d[i + 1] - bgG, d[i + 2] - bgB);
+        if (dist <= tol) {
+          d[i + 3] = 0;
+        } else if (fx === 'holo') {
+          d[i] = Math.min(255, d[i] * 0.9 + 40);
+          d[i + 2] = Math.min(255, d[i + 2] * 1.2 + 55);
+        } else if (fx === 'neon') {
+          d[i] = Math.min(255, d[i] * 1.3);
+          d[i + 2] = Math.min(255, d[i + 2] * 1.35);
+        } else if (fx === 'dystopia') {
+          d[i] = Math.min(255, d[i] * 1.35 + 40);
+          d[i + 1] *= 0.5;
+          d[i + 2] *= 0.6;
+        }
+      }
+      ctx.putImageData(imgData, 0, 0);
+
+      if (fx === 'pixel') {
+        const tmp = document.createElement('canvas');
+        tmp.width = Math.max(16, Math.floor(w / 3));
+        tmp.height = Math.max(16, Math.floor(h / 3));
+        tmp.getContext('2d').drawImage(canvas, 0, 0, tmp.width, tmp.height);
+        ctx.imageSmoothingEnabled = false;
+        ctx.clearRect(0, 0, w, h);
+        ctx.drawImage(tmp, 0, 0, w, h);
+      }
+      processedSpriteDataUrl = canvas.toDataURL('image/png');
+    }
+
+    function equipCutoutToNovel() {
+      if (!processedSpriteDataUrl) return;
+      appState.avatarName = document.getElementById('avatarNameField').value.trim() || 'M0uZ3';
+      appState.equippedSprite = processedSpriteDataUrl;
+      isFox = false;
+      applyPortraitState();
+      persistState();
+      document.getElementById('cateyeModal').classList.remove('active');
+    }
+
+    function saveCurrentToCateye() {
+      if (!processedSpriteDataUrl) return;
+      const name = document.getElementById('avatarNameField').value.trim() || activeFileName;
+      appState.cateyeAssets.unshift({ name, url: processedSpriteDataUrl, isImage: true });
+      persistState();
+      renderCateyeLibrary();
+    }
+
+    function renderCateyeLibrary() {
+      const grid = document.getElementById('cateyeLibraryGrid');
+      if (!appState.cateyeAssets.length) {
+        grid.innerHTML = `<div style="grid-column:1/-1; font-size:0.72rem; color:var(--text-muted);">No items yet. Tap Upload / Replace to cut out your Bunny or Fox photo!</div>`;
+        return;
+      }
+      grid.innerHTML = appState.cateyeAssets.map((item, idx) => `
+        <div class="app-entry" onclick="selectCateyeAsset(${idx})">
+          <div class="app-entry-icon holo-glitch">
+            ${item.isImage ? `<img src="${item.url}" style="width:44px; height:44px; object-fit:contain;" />` : '📄'}
+          </div>
+          <div class="app-entry-name">${item.name}</div>
+        </div>
+      `).join('');
+    }
+
+    function selectCateyeAsset(idx) {
+      const item = appState.cateyeAssets[idx];
+      if (!item) return;
+      if (item.isImage) {
+        appState.avatarName = item.name;
+        appState.equippedSprite = item.url;
+        isFox = false;
+        applyPortraitState();
+        persistState();
+        document.getElementById('cateyeModal').classList.remove('active');
+      } else {
+        openAppPreview(item.url, `📄 ${item.name}`, false);
+      }
+    }
+
+    function applyPortraitState() {
+      const p = document.getElementById('novelPortrait');
+      const sp = document.getElementById('novelSpeakerName');
+      if (!isFox && appState.equippedSprite) {
+        p.innerHTML = `<img src="${appState.equippedSprite}" alt="${appState.avatarName}" />`;
+        sp.textContent = `🐰 ${appState.avatarName} // SHELTER DETECTIVE`;
+      } else {
+        p.textContent = isFox ? '🦊' : '🐰';
+        sp.textContent = isFox ? '🦊 FOX // SYSTEM AUDITOR' : `🐰 ${appState.avatarName} // SHELTER DETECTIVE`;
+      }
+    }
+
+    function switchActiveCharacter() {
+      isFox = !isFox;
+      applyPortraitState();
+      updateSimulation(document.getElementById('scenarioSlider').value);
+    }
+
+    // ===== 5. SHELTER SIMULATION =====
+    function setScenario(val) {
+      document.getElementById('scenarioSlider').value = val;
+      document.querySelectorAll('.preset-btn').forEach((b, i) => {
+        b.classList.toggle('active', [0, 33, 66, 100][i] === val);
+      });
+      updateSimulation(val);
+    }
+
+    function updateSimulation(val) {
+      const d = Number(val) / 100;
+      const heatAndDecay = Math.round((216000 + d * 432000) * 0.15 + Math.pow(d, 1.6) * 88000);
+      const staff = val >= 25 && val <= 45 ? 64000 : val > 80 ? 158000 : val > 45 ? 115000 : 142000;
+      const mold = Math.round(8 + d * 78);
+      const healthy = Math.round(264 - d * 158);
+      const risk = Math.round(4 + d * 68);
+
+      document.getElementById('kpiCost').textContent = `€${heatAndDecay.toLocaleString()}`;
+      document.getElementById('kpiStaff').textContent = `€${staff.toLocaleString()}`;
+      document.getElementById('kpiMold').textContent = `${mold}% (${mold < 25 ? 'Clean' : mold < 55 ? 'Damp' : 'Toxic'})`;
+      document.getElementById('kpiHealth').textContent = `${healthy} Healthy / ${risk} Risk`;
+      document.getElementById('endingTag').textContent = val <= 20 ? 'OPTIMAL UTOPIA' : val <= 50 ? 'AI AUSTERITY' : val <= 80 ? 'CENTRIST SPLIT' : 'DYSTOPIAN COLLAPSE';
+
+      document.getElementById('novelDialogueText').textContent = val > 60
+        ? `"CRITICAL ALERT: Radiators on Lv.5 + open windows pushed toxic mold to ${mold}% and put ${risk} residents at chronic illness risk!"`
+        : `"24/7 shelter access + Level 3 valves keeps ${healthy} residents healthy and prevents up to €88,000 in winter building decay."`;
+    }
+
+    function dispatchTeam(team, action) {
+      const cur = Number(document.getElementById('scenarioSlider').value);
+      setScenario(Math.max(0, cur - 15));
+      document.getElementById('novelDialogueText').textContent = `"${team} executed [${action}] — indoor air & valve stability improved!"`;
+    }
+
+    // ===== 6. NOTES & SELF-CONTAINED HTML CODE DOWNLOADER =====
+    function clipToNote() {
+      const sel = window.getSelection().toString().trim() || document.getElementById('novelDialogueText').textContent;
+      appState.notes.unshift(`[🐱 ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}] ${sel}`);
+      persistState();
+      openNotesModal();
+    }
+
+    function openNotesModal() {
+      document.getElementById('notesHistory').innerHTML = appState.notes.map(n => `
+        <div style="background:rgba(255,255,255,0.06); padding:7px; border-radius:8px; font-size:0.74rem;">${n}</div>
+      `).join('');
+      document.getElementById('notesModal').classList.add('active');
+    }
+
+    function saveNoteEntry() {
+      const v = document.getElementById('noteTextarea').value.trim();
+      if (!v) return;
+      appState.notes.unshift(`[📝 ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}] ${v}`);
+      document.getElementById('noteTextarea').value = '';
+      persistState();
+      openNotesModal();
+    }
+
+    function persistState() {
+      try { localStorage.setItem('bxb_v505_state', JSON.stringify(appState)); } catch (e) {}
+    }
+
+    // Downloads a standalone .html file with all uploaded cutouts, avatar names & notes baked inside the code
+    function downloadSelfContainedHtml() {
+      const cloneDoc = document.documentElement.cloneNode(true);
+      const dataScript = cloneDoc.querySelector('#embeddedStateJson');
+      if (dataScript) dataScript.textContent = JSON.stringify(appState);
+      const htmlString = '<!DOCTYPE html>\n' + cloneDoc.outerHTML;
+      const blob = new Blob([htmlString], { type: 'text/html' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'BURNINGXBUNNY_5_0_5_CUSTOM.html';
+      a.click();
+    }
+
+    function resetSavedState() {
+      if (confirm('Reset custom uploads and saved state?')) {
+        localStorage.removeItem('bxb_v505_state');
+        location.reload();
+      }
+    }
+
+    // INIT
+    applyPortraitState();
+    updateSimulation(0);
+    fetchAllUserRepos();
+  </script>
+</body>
+</html>
