@@ -1,0 +1,758 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>⚡ BURNINGXBUNNY 5.0.5 // Shelter Monitor HUD</title>
+  <style>
+    /* ----- RESET & CORE GLASS HUD VARIABLES ----- */
+    * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
+    :root {
+      --bg-main: #090716;
+      --glass-bg: rgba(18, 14, 42, 0.84);
+      --glass-border: rgba(148, 92, 255, 0.45);
+      --accent-primary: #b84dff;
+      --accent-secondary: #00f0ff;
+      --accent-warn: #ff7b00;
+      --text-main: #eef0ff;
+      --text-muted: #9892c8;
+      --glow: 0 0 18px rgba(184, 77, 255, 0.35);
+    }
+
+    body.mode-dystopia {
+      --bg-main: #140408;
+      --glass-bg: rgba(34, 8, 14, 0.88);
+      --glass-border: rgba(255, 42, 85, 0.55);
+      --accent-primary: #ff2a55;
+      --accent-secondary: #ff7b00;
+      --text-main: #ffe6eb;
+      --text-muted: #c98290;
+      --glow: 0 0 22px rgba(255, 42, 85, 0.45);
+    }
+
+    body {
+      background: radial-gradient(circle at 20% 20%, #1d1145 0%, var(--bg-main) 65%);
+      color: var(--text-main);
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, monospace;
+      height: 100vh;
+      overflow: hidden;
+      touch-action: pan-y;
+      transition: background 0.35s ease, color 0.35s ease;
+    }
+
+    /* ----- TOP STATUS BAR (iOS / CYBER HUD) ----- */
+    #topStatus {
+      position: fixed; top: 0; left: 0; right: 0; height: 34px;
+      background: rgba(8, 6, 20, 0.9); backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--glass-border);
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 12px; z-index: 20000; font-size: 0.72rem;
+    }
+    .status-pill {
+      display: flex; align-items: center; gap: 6px;
+      padding: 2px 8px; border-radius: 12px;
+      background: rgba(255, 255, 255, 0.06); border: 1px solid var(--glass-border);
+    }
+    .mode-switch-btn {
+      cursor: pointer; font-weight: 700; letter-spacing: 0.5px;
+      background: linear-gradient(90deg, var(--accent-primary), var(--accent-secondary));
+      color: #050510; border: none; padding: 3px 10px; border-radius: 12px;
+      font-size: 0.68rem; box-shadow: var(--glow);
+    }
+
+    /* ----- LEFT & RIGHT SLIM HUD RAILS ----- */
+    .hud-rail {
+      position: fixed; top: 34px; bottom: 74px; width: 48px;
+      background: var(--glass-bg); backdrop-filter: blur(12px);
+      display: flex; flex-direction: column; align-items: center;
+      padding: 8px 4px; gap: 8px; z-index: 15000; overflow-y: auto;
+    }
+    #leftHud { left: 0; border-right: 1px solid var(--glass-border); }
+    #rightHud { right: 0; border-left: 1px solid var(--glass-border); }
+    .hud-btn {
+      width: 36px; height: 36px; border-radius: 12px;
+      background: rgba(255, 255, 255, 0.06); border: 1px solid var(--glass-border);
+      color: var(--text-main); font-size: 1.05rem;
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer; transition: transform 0.15s, background 0.2s; flex-shrink: 0;
+    }
+    .hud-btn:active { transform: scale(0.9); }
+    .hud-btn.active { background: var(--accent-primary); color: #090716; box-shadow: var(--glow); }
+
+    /* ----- SWIPEABLE WORKSPACE PAGES (1-CLICK / SWIPE FAST) ----- */
+    #swipeViewport {
+      position: fixed; top: 34px; left: 48px; right: 48px; bottom: 74px;
+      overflow: hidden;
+    }
+    #swipeTrack {
+      display: flex; width: 300%; height: 100%;
+      transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .workspace-page {
+      width: 33.3333%; height: 100%; overflow-y: auto; padding: 12px;
+      position: relative;
+    }
+
+    /* ----- PAGE 1: SHELTER MONITOR GAMIFICATION HUB ----- */
+    .hud-card {
+      background: var(--glass-bg); backdrop-filter: blur(14px);
+      border: 1px solid var(--glass-border); border-radius: 16px;
+      padding: 12px; margin-bottom: 12px; box-shadow: var(--glow);
+    }
+    .hud-card-header {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 8px; font-size: 0.85rem; font-weight: 700;
+      color: var(--accent-secondary);
+    }
+    .preset-row {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 10px;
+    }
+    .preset-btn {
+      padding: 8px 4px; border-radius: 10px; border: 1px solid var(--glass-border);
+      background: rgba(255, 255, 255, 0.05); color: var(--text-main);
+      font-size: 0.68rem; font-weight: 600; cursor: pointer; text-align: center;
+    }
+    .preset-btn.active {
+      background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
+      color: #070512; border-color: transparent;
+    }
+
+    /* Utopian <-> Dystopian Rainbow Slider */
+    .slider-wrap { margin: 10px 0; }
+    input[type="range"]#scenarioSlider {
+      -webkit-appearance: none; width: 100%; height: 12px; border-radius: 8px;
+      background: linear-gradient(90deg, #00f0ff, #b84dff, #ff7b00, #ff2a55);
+      outline: none; border: 1px solid rgba(255,255,255,0.3);
+    }
+    input[type="range"]#scenarioSlider::-webkit-slider-thumb {
+      -webkit-appearance: none; width: 24px; height: 24px; border-radius: 50%;
+      background: #ffffff; border: 3px solid var(--accent-primary);
+      box-shadow: 0 0 12px #fff; cursor: pointer;
+    }
+
+    /* KPI Grid */
+    .kpi-grid {
+      display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px;
+    }
+    @media (min-width: 720px) { .kpi-grid { grid-template-columns: repeat(4, 1fr); } }
+    .kpi-box {
+      background: rgba(0, 0, 0, 0.35); border: 1px solid var(--glass-border);
+      border-radius: 12px; padding: 8px;
+    }
+    .kpi-label { font-size: 0.65rem; color: var(--text-muted); }
+    .kpi-val { font-size: 1.05rem; font-weight: 800; margin-top: 2px; }
+
+    /* Orange Warning Info Box */
+    .orange-alert {
+      background: rgba(255, 123, 0, 0.16);
+      border: 1px solid #ff7b00;
+      border-left: 4px solid #ff7b00;
+      border-radius: 12px;
+      padding: 10px;
+      font-size: 0.75rem;
+      color: #ffd8b0;
+      margin-bottom: 12px;
+    }
+
+    /* Live Guardian & Worker Channels */
+    .channel-grid {
+      display: grid; grid-template-columns: 1fr; gap: 8px;
+    }
+    @media (min-width: 720px) { .channel-grid { grid-template-columns: repeat(2, 1fr); } }
+    .channel-card {
+      background: rgba(10, 8, 26, 0.7); border: 1px solid var(--glass-border);
+      border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: 6px;
+    }
+    .channel-top { display: flex; justify-content: space-between; align-items: center; font-size: 0.78rem; font-weight: 700; }
+    .badge-live {
+      background: #00e676; color: #05140a; padding: 2px 6px; border-radius: 6px; font-size: 0.6rem; font-weight: 800;
+    }
+    .badge-alert {
+      background: #ff2a55; color: #fff; padding: 2px 6px; border-radius: 6px; font-size: 0.6rem; font-weight: 800;
+    }
+    .action-btn-row { display: flex; gap: 6px; flex-wrap: wrap; }
+    .mini-btn {
+      padding: 5px 8px; border-radius: 8px; border: 1px solid var(--glass-border);
+      background: rgba(255,255,255,0.08); color: var(--text-main);
+      font-size: 0.68rem; cursor: pointer;
+    }
+    .mini-btn:active { background: var(--accent-primary); color: #000; }
+
+    /* ----- PAGE 2: AI DESKTOP ICON GRID & DRAG-DROP ----- */
+    #desktopGrid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+      gap: 10px; padding-top: 6px;
+    }
+    .app-tile {
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: 8px 4px; border-radius: 14px;
+      background: rgba(255, 255, 255, 0.04); border: 1px solid transparent;
+      cursor: grab; transition: transform 0.15s, border-color 0.2s;
+    }
+    .app-tile:active { cursor: grabbing; transform: scale(0.94); }
+    .app-tile:hover { border-color: var(--accent-secondary); background: rgba(255,255,255,0.08); }
+    .app-tile-icon {
+      width: 46px; height: 46px; border-radius: 13px;
+      background: linear-gradient(145deg, rgba(184,77,255,0.25), rgba(0,240,255,0.15));
+      border: 1px solid var(--glass-border);
+      display: flex; align-items: center; justify-content: center; font-size: 1.4rem;
+      margin-bottom: 4px;
+    }
+    .app-tile-label {
+      font-size: 0.65rem; text-align: center; max-width: 68px;
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+
+    /* ----- PAGE 3: NOTES + AUTO-TAGGING + REALITY CHECKER ----- */
+    .note-box {
+      width: 100%; min-height: 110px; background: rgba(0,0,0,0.45);
+      border: 1px solid var(--glass-border); border-radius: 12px;
+      color: var(--text-main); padding: 10px; font-family: inherit; font-size: 0.8rem;
+      margin-bottom: 8px;
+    }
+
+    /* ----- FLOATING APP WINDOW ----- */
+    .hud-window {
+      position: fixed; top: 60px; left: 60px; width: calc(100% - 120px); max-width: 560px;
+      height: 65vh; background: var(--glass-bg); backdrop-filter: blur(18px);
+      border: 1px solid var(--accent-secondary); border-radius: 16px;
+      box-shadow: 0 12px 40px rgba(0,0,0,0.85); z-index: 18000;
+      display: flex; flex-direction: column; overflow: hidden;
+    }
+    .win-bar {
+      padding: 8px 12px; background: rgba(0,0,0,0.45);
+      border-bottom: 1px solid var(--glass-border);
+      display: flex; justify-content: space-between; align-items: center;
+      cursor: grab; font-size: 0.8rem; font-weight: 700;
+    }
+    .win-body { flex: 1; overflow: auto; padding: 10px; }
+    .win-body iframe { width: 100%; height: 100%; border: none; border-radius: 8px; background: #050510; }
+
+    /* ----- BOTTOM NAVIGATION & DOCK ----- */
+    #bottomNav {
+      position: fixed; bottom: 0; left: 0; right: 0; height: 74px;
+      background: rgba(8, 6, 20, 0.94); backdrop-filter: blur(14px);
+      border-top: 1px solid var(--glass-border); z-index: 20000;
+      display: flex; flex-direction: column; justify-content: space-between; padding: 4px 10px;
+    }
+    .swipe-pills {
+      display: flex; justify-content: center; gap: 8px;
+    }
+    .page-pill {
+      padding: 3px 12px; border-radius: 12px; font-size: 0.68rem; font-weight: 700;
+      background: rgba(255,255,255,0.06); border: 1px solid var(--glass-border);
+      color: var(--text-muted); cursor: pointer;
+    }
+    .page-pill.active {
+      background: var(--accent-secondary); color: #050510; border-color: transparent;
+    }
+    .dock-row {
+      display: flex; justify-content: center; align-items: center; gap: 10px;
+    }
+    .dock-icon {
+      width: 38px; height: 38px; border-radius: 11px;
+      background: rgba(255,255,255,0.08); border: 1px solid var(--glass-border);
+      display: flex; align-items: center; justify-content: center; font-size: 1.2rem;
+      cursor: pointer;
+    }
+
+    /* ----- M0uZ3 CHARACTER DIALOGUE & CAT CLIPPER ----- */
+    #characterBox {
+      position: fixed; bottom: 82px; right: 56px; max-width: 240px;
+      background: var(--glass-bg); backdrop-filter: blur(14px);
+      border: 1px solid var(--accent-primary); border-radius: 14px;
+      padding: 8px 10px; z-index: 19000; font-size: 0.7rem;
+      box-shadow: var(--glow);
+    }
+    .char-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; font-weight: 800; color: var(--accent-secondary); }
+    .cat-clip-btn {
+      background: var(--accent-primary); color: #050510; border: none;
+      border-radius: 8px; padding: 2px 6px; font-size: 0.65rem; font-weight: 800; cursor: pointer;
+    }
+
+    /* Zoom / Large Print Mode for Accessibility */
+    body.zoom-accessible { font-size: 118%; }
+    body.zoom-accessible .kpi-val { font-size: 1.25rem; }
+    body.zoom-accessible .orange-alert, body.zoom-accessible .channel-card { font-size: 0.88rem; }
+  </style>
+</head>
+<body>
+
+  <!-- TOP HUD BAR -->
+  <div id="topStatus">
+    <div class="status-pill">🐰 <strong>BURNINGXBUNNY 5.0.5</strong></div>
+    <div style="display:flex; gap:6px; align-items:center;">
+      <button class="mode-switch-btn" id="zoomBtn" title="Boomer / Large Text Zoom">🔍 ZOOM</button>
+      <button class="mode-switch-btn" id="modeToggleBtn">⚡ UTOPIA / DYSTOPIA</button>
+    </div>
+  </div>
+
+  <!-- LEFT RAIL: REPO & SOCIAL -->
+  <div id="leftHud">
+    <button class="hud-btn" onclick="openQuickWindow('https://github.com', '🐙 GitHub: worldpeacebtn/Ai')" title="GitHub Repo">🐙</button>
+    <button class="hud-btn" onclick="loadGithubApps('worldpeacebtn', 'Ai')" title="Sync Repo Apps">🔄</button>
+    <button class="hud-btn" onclick="openQuickWindow('https://google.de', '🌐 Web Browser')" title="Browser">🌐</button>
+    <button class="hud-btn" onclick="triggerUpload()" title="Upload Sprite / File">📤</button>
+    <input type="file" id="hiddenUpload" style="display:none" multiple />
+  </div>
+
+  <!-- RIGHT RAIL: QUICK TOOLS -->
+  <div id="rightHud">
+    <button class="hud-btn" onclick="goToPage(0)" title="Shelter Monitor Game">🛡️</button>
+    <button class="hud-btn" onclick="goToPage(1)" title="App Desktop">📦</button>
+    <button class="hud-btn" onclick="goToPage(2)" title="Notes & Reality Checker">📝</button>
+    <button class="hud-btn" onclick="clipSelectionToNote()" title="Cat Clip to Last Note">🐱</button>
+    <button class="hud-btn" onclick="exportAllData()" title="Export State">💾</button>
+  </div>
+
+  <!-- SWIPEABLE 3-PAGE WORKSPACE -->
+  <div id="swipeViewport">
+    <div id="swipeTrack">
+
+      <!-- PAGE 0: BILLWERDER-MOORFLEET SHELTER MONITOR GAME -->
+      <div class="workspace-page" id="page0">
+        <div class="orange-alert">
+          ⚠️ <strong>DATA RESEARCH NOTICE:</strong> Current figures reflect modeled 151-day winter estimates (300 places, ~3,600 m², Billwerder-Moorfleet). Missing longitudinal shelter health tracking means actual chronic illness and mortality outcomes may vary.
+        </div>
+
+        <div class="hud-card">
+          <div class="hud-card-header">
+            <span>🏢 SHELTER MONITOR // ENDING SIMULATOR</span>
+            <span id="endingBadge" class="badge-live">ENDING: OPTIMAL UTOPIA</span>
+          </div>
+
+          <div class="preset-row">
+            <button class="preset-btn active" onclick="setScenario(0)">1. 24/7 Best Care</button>
+            <button class="preset-btn" onclick="setScenario(33)">2. AI + Security</button>
+            <button class="preset-btn" onclick="setScenario(66)">3. Centrist 150/150</button>
+            <button class="preset-btn" onclick="setScenario(100)">4. Dystopian Lv.5</button>
+          </div>
+
+          <div class="slider-wrap">
+            <div style="display:flex; justify-content:space-between; font-size:0.7rem; margin-bottom:4px;">
+              <span>🌈 UTOPIA (Regulated 2.5–3.5 + 24/7 Access)</span>
+              <strong id="sliderLabel">0% Dystopia</strong>
+              <span>🔥 DYSTOPIA (Lv.5 + 10h Open Windows)</span>
+            </div>
+            <input type="range" id="scenarioSlider" min="0" max="100" value="0" oninput="updateSimulation(this.value)" />
+          </div>
+
+          <div class="kpi-grid">
+            <div class="kpi-box">
+              <div class="kpi-label">Heating + Decay Cost</div>
+              <div class="kpi-val" id="kpiCost" style="color:#00f0ff;">€24,300</div>
+            </div>
+            <div class="kpi-box">
+              <div class="kpi-label">Staffing + Ops Cost</div>
+              <div class="kpi-val" id="kpiStaffCost" style="color:#b84dff;">€142,000</div>
+            </div>
+            <div class="kpi-box">
+              <div class="kpi-label">Mold / Toxin Index</div>
+              <div class="kpi-val" id="kpiMold" style="color:#00e676;">8% (Clean)</div>
+            </div>
+            <div class="kpi-box">
+              <div class="kpi-label">Resident Outcome (300)</div>
+              <div class="kpi-val" id="kpiHealth" style="color:#ffd700;">264 Healthy / 0 Critical</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- LIVE GUARDIAN & WORKER CHANNELS -->
+        <div class="hud-card">
+          <div class="hud-card-header">
+            <span>📡 LIVE GUARDIAN & WORKER CHANNELS</span>
+            <span style="font-size:0.68rem; color:var(--text-muted);">Tap action to dispatch team</span>
+          </div>
+          <div class="channel-grid" id="channelGrid"></div>
+        </div>
+      </div>
+
+      <!-- PAGE 1: AI DESKTOP APP LAUNCHER (GITHUB SYNCED + DRAG & DROP) -->
+      <div class="workspace-page" id="page1">
+        <div class="hud-card">
+          <div class="hud-card-header">
+            <span>📦 GITHUB REPO APPS (worldpeacebtn/Ai)</span>
+            <span id="repoCountBadge" style="font-size:0.7rem;">Loading...</span>
+          </div>
+          <p style="font-size:0.7rem; color:var(--text-muted); margin-bottom:8px;">
+            Tap any app to launch in glass window. Drag tiles to reorder or drop onto Notes to tag.
+          </p>
+          <div id="desktopGrid"></div>
+        </div>
+      </div>
+
+      <!-- PAGE 2: SMART NOTES, CAT CLIPPER & REALITY CHECKER -->
+      <div class="workspace-page" id="page2">
+        <div class="hud-card">
+          <div class="hud-card-header">
+            <span>📝 SMART AUTO-TAGGED NOTEBOOK</span>
+            <button class="mini-btn" onclick="saveCurrentNote()">💾 Save & Auto-Tag</button>
+          </div>
+          <textarea id="noteEditor" class="note-box" placeholder="Type notes or highlight any text on screen and click the 🐱 Cat Clipper button to append automatically..."></textarea>
+          <div id="savedNotesList" style="display:flex; flex-direction:column; gap:6px;"></div>
+        </div>
+
+        <div class="hud-card">
+          <div class="hud-card-header">
+            <span>🔎 REALITY CHECKER // VERIFY NUMBERS</span>
+          </div>
+          <div style="display:flex; gap:6px; margin-bottom:8px;">
+            <input type="number" id="rcRooms" value="300" placeholder="Places" style="width:30%; padding:6px; border-radius:8px; border:1px solid var(--glass-border); background:rgba(0,0,0,0.4); color:#fff;" />
+            <input type="number" id="rcKwhPrice" value="0.15" step="0.01" placeholder="€/kWh" style="width:30%; padding:6px; border-radius:8px; border:1px solid var(--glass-border); background:rgba(0,0,0,0.4); color:#fff;" />
+            <button class="mini-btn" onclick="runRealityCheck()" style="flex:1;">⚡ Recalculate</button>
+          </div>
+          <div id="rcOutput" style="font-size:0.74rem; color:var(--accent-secondary);">
+            Ready: Enter custom place count or €/kWh energy rate to override baseline.
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- M0uZ3 & FOX CHARACTER HUD + CAT CLIPPER -->
+  <div id="characterBox">
+    <div class="char-header">
+      <span id="charName">🐰 M0uZ3 // MONITOR</span>
+      <button class="cat-clip-btn" onclick="clipSelectionToNote()">🐱 CLIP</button>
+    </div>
+    <div id="charDialogue">
+      "Keep radiators at 2.5–3.5 with 24/7 open shelter access to stop mold decay and protect all 300 residents."
+    </div>
+  </div>
+
+  <!-- BOTTOM NAVIGATION & DOCK -->
+  <div id="bottomNav">
+    <div class="swipe-pills">
+      <button class="page-pill active" id="pill0" onclick="goToPage(0)">1. Shelter Game</button>
+      <button class="page-pill" id="pill1" onclick="goToPage(1)">2. Repo Apps</button>
+      <button class="page-pill" id="pill2" onclick="goToPage(2)">3. Notes & Check</button>
+    </div>
+    <div class="dock-row">
+      <div class="dock-icon" onclick="openQuickWindow('https://githubusercontent.com', '🎨 CREATORBOARD')" title="CreatorBoard">🎨</div>
+      <div class="dock-icon" onclick="openQuickWindow('https://githubusercontent.com', '🎵 MUSICSHELL0')" title="MusicShell">🎵</div>
+      <div class="dock-icon" onclick="openQuickWindow('https://githubusercontent.com', '🌠 COSMICSHELL0')" title="CosmicShell">🌠</div>
+      <div class="dock-icon" onclick="toggleCharacter()" title="Switch M0uZ3 / Fox">🦊</div>
+    </div>
+  </div>
+
+  <script>
+    // ===== STATE & TOUCH SWIPE NAVIGATION =====
+    let currentPage = 0;
+    let basePlaces = 300;
+    let baseRate = 0.15;
+    let isFox = false;
+    let notes = JSON.parse(localStorage.getItem('bxb_notes_v5') || '[]');
+
+    const swipeTrack = document.getElementById('swipeTrack');
+    const viewport = document.getElementById('swipeViewport');
+
+    function goToPage(idx) {
+      currentPage = Math.max(0, Math.min(2, idx));
+      swipeTrack.style.transform = `translateX(-${currentPage * 33.3333}%)`;
+      [0, 1, 2].forEach(i => {
+        document.getElementById('pill' + i).classList.toggle('active', i === currentPage);
+      });
+    }
+
+    // Fast Horizontal Touch Swipe Detection
+    let touchStartX = 0, touchStartY = 0;
+    viewport.addEventListener('touchstart', e => {
+      if (e.target.closest('input[type="range"]')) return;
+      touchStartX = e.touches[0].clientX;
+      touchStartY = e.touches[0].clientY;
+    }, { passive: true });
+
+    viewport.addEventListener('touchend', e => {
+      if (!touchStartX) return;
+      const dx = e.changedTouches[0].clientX - touchStartX;
+      const dy = e.changedTouches[0].clientY - touchStartY;
+      if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.3) {
+        if (dx < 0) goToPage(currentPage + 1);
+        else goToPage(currentPage - 1);
+      }
+      touchStartX = 0;
+    }, { passive: true });
+
+    // ===== MODE & ZOOM TOGGLES =====
+    document.getElementById('modeToggleBtn').addEventListener('click', () => {
+      document.body.classList.toggle('mode-dystopia');
+    });
+    document.getElementById('zoomBtn').addEventListener('click', () => {
+      document.body.classList.toggle('zoom-accessible');
+    });
+
+    function toggleCharacter() {
+      isFox = !isFox;
+      document.getElementById('charName').textContent = isFox ? '🦊 FOX // AUDITOR' : '🐰 M0uZ3 // MONITOR';
+      updateSimulation(document.getElementById('scenarioSlider').value);
+    }
+
+    // ===== SHELTER SIMULATION & GUARDIAN/WORKER CHANNELS =====
+    const teams = [
+      { id: 'sec', name: '🛡️ Guardian Security Alpha', role: 'Perimeter & Window Sensor Watch', status: 'ACTIVE', log: 'Monitoring exterior doors & draft alerts.' },
+      { id: 'soc', name: '🤝 Social Care Team', role: '24/7 Resident Support & Stoßlüften Guide', status: 'ACTIVE', log: 'Assisting residents with healthy 5-min airing.' },
+      { id: 'fac', name: '🔧 Facility & HVAC Techs', role: 'Valve Balancing & Mold Prevention', status: 'ACTIVE', log: 'Radiators locked to optimal 2.5–3.5 curve.' },
+      { id: 'med', name: '🩺 Mobile Health & Air Unit', role: 'Humidity, CO₂ & Respiratory Triage', status: 'STANDBY', log: 'Indoor air quality within safe WHO limits.' }
+    ];
+
+    function setScenario(val) {
+      document.getElementById('scenarioSlider').value = val;
+      document.querySelectorAll('.preset-btn').forEach((b, i) => {
+        b.classList.toggle('active', [0, 33, 66, 100][i] === val);
+      });
+      updateSimulation(val);
+    }
+
+    function updateSimulation(val) {
+      const d = Number(val) / 100;
+      const scale = basePlaces / 300;
+      const rateFactor = baseRate / 0.15;
+
+      // Heat + Structural Decay Cost over 151 winter days
+      const heatKwh = (216000 + d * 432000) * scale;
+      const decayPenalty = Math.pow(d, 1.6) * 88000 * scale;
+      const totalHeatAndDecay = Math.round(heatKwh * 0.15 * rateFactor + decayPenalty);
+
+      // Staffing Cost (AI + Security preset at ~33% lowers staffing cost but increases social friction)
+      let staffCost = 142000;
+      if (val >= 25 && val <= 45) staffCost = 64000; // AI + Security only
+      else if (val > 45 && val <= 80) staffCost = 115000; // Centrist mix
+      else if (val > 80) staffCost = 158000; // Emergency burnout & overtime
+      staffCost = Math.round(staffCost * scale);
+
+      const moldPct = Math.round(8 + d * 78);
+      const healthy = Math.round((264 - d * 158) * scale);
+      const chronicOrCritical = Math.round((4 + d * 68) * scale);
+
+      document.getElementById('sliderLabel').textContent = `${val}% Dystopia`;
+      document.getElementById('kpiCost').textContent = `€${totalHeatAndDecay.toLocaleString()}`;
+      document.getElementById('kpiStaffCost').textContent = `€${staffCost.toLocaleString()}`;
+      document.getElementById('kpiMold').textContent = `${moldPct}% (${moldPct < 25 ? 'Clean' : moldPct < 55 ? 'Damp Risk' : 'Toxic Spore'})`;
+      document.getElementById('kpiHealth').textContent = `${healthy} Healthy / ${chronicOrCritical} At-Risk`;
+
+      const badge = document.getElementById('endingBadge');
+      if (val <= 20) {
+        badge.textContent = 'ENDING: UTOPIAN SANCTUARY';
+        badge.className = 'badge-live';
+      } else if (val <= 50) {
+        badge.textContent = 'ENDING: AUTOMATED AUSTERITY';
+        badge.className = 'badge-live';
+      } else if (val <= 80) {
+        badge.textContent = 'ENDING: FRACTURED COMPROMISE';
+        badge.className = 'badge-alert';
+      } else {
+        badge.textContent = 'ENDING: DYSTOPIAN COLLAPSE';
+        badge.className = 'badge-alert';
+      }
+
+      // Character Commentary
+      const diag = document.getElementById('charDialogue');
+      if (isFox) {
+        diag.textContent = val > 60
+          ? `"Audit alert: €${Math.round(decayPenalty).toLocaleString()} in preventable wall decay and mold remediation triggered."`
+          : `"Audit passed: Keeping 24/7 occupancy with balanced valves saves up to €110k+ in winter waste and structural damage."`;
+      } else {
+        diag.textContent = val > 60
+          ? `"Warning! Lv.5 heat + open windows spikes toxic mold to ${moldPct}% and pushes ${chronicOrCritical} residents toward chronic illness."`
+          : `"24/7 shelter access + Level 3 valves keeps ${healthy} residents healthy and prevents cold-wall condensation."`;
+      }
+
+      renderChannels(val);
+    }
+
+    function renderChannels(val) {
+      const grid = document.getElementById('channelGrid');
+      const isAiOnly = val >= 25 && val <= 45;
+      const isDystopia = val > 65;
+
+      grid.innerHTML = teams.map(t => {
+        let status = 'ACTIVE';
+        let badgeClass = 'badge-live';
+        let note = t.log;
+
+        if (isAiOnly && (t.id === 'soc' || t.id === 'med')) {
+          status = 'REDUCED (AI)';
+          badgeClass = 'badge-alert';
+          note = 'Replaced by automated sensors; human care gaps rising.';
+        } else if (isDystopia) {
+          status = 'OVERLOADED';
+          badgeClass = 'badge-alert';
+          note = t.id === 'fac'
+            ? 'Emergency callouts: thermal valve stress & condensation on cold walls.'
+            : 'High sick-leave & respiratory complaints across corridors.';
+        }
+
+        return `
+          <div class="channel-card">
+            <div class="channel-top">
+              <span>${t.name}</span>
+              <span class="${badgeClass}">${status}</span>
+            </div>
+            <div style="font-size:0.68rem; color:var(--text-muted);">${t.role} — ${note}</div>
+            <div class="action-btn-row">
+              <button class="mini-btn" onclick="dispatchAction('${t.name}', 'Stoßlüften Sweep')">🪟 Airing Sweep</button>
+              <button class="mini-btn" onclick="dispatchAction('${t.name}', 'Valve Check 3.0')">🌡️ Lock Lv.3</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function dispatchAction(teamName, action) {
+      const current = Number(document.getElementById('scenarioSlider').value);
+      const nextVal = Math.max(0, current - 12);
+      setScenario(nextVal);
+      document.getElementById('charDialogue').textContent = `"${teamName} executed [${action}] — building stability improved!"`;
+    }
+
+    // ===== GITHUB REPO APP FETCHER & DRAG-AND-DROP =====
+    const fallbackApps = [
+      { name: 'CREATORBOARD', emoji: '🎨' },
+      { name: 'MUSICSHELL0', emoji: '🎵' },
+      { name: 'COSMICSHELL0', emoji: '🌠' },
+      { name: 'SHELLCREATOR', emoji: '🐚' },
+      { name: 'ULTRACREANODE', emoji: '⚡' },
+      { name: 'SANCTUARYC', emoji: '🕊️' },
+      { name: 'CYBERGIRLPOWA', emoji: '👾' },
+      { name: 'OBERLAYHUD', emoji: '📟' }
+    ];
+
+    async function loadGithubApps(user, repo) {
+      const grid = document.getElementById('desktopGrid');
+      const badge = document.getElementById('repoCountBadge');
+      badge.textContent = 'Syncing...';
+      try {
+        const res = await fetch(`https://github.com{user}/${repo}/contents`);
+        if (!res.ok) throw new Error('API rate limit');
+        const data = await res.json();
+        const htmlApps = data
+          .filter(item => item.type === 'file' && item.name.endsWith('.html'))
+          .map(item => ({ name: item.name.replace('.html', ''), emoji: '📄' }));
+        renderAppTiles(htmlApps.length ? htmlApps : fallbackApps, user, repo);
+      } catch (e) {
+        renderAppTiles(fallbackApps, user, repo);
+      }
+    }
+
+    function renderAppTiles(apps, user, repo) {
+      const grid = document.getElementById('desktopGrid');
+      document.getElementById('repoCountBadge').textContent = `${apps.length} Apps`;
+      grid.innerHTML = apps.map((app, idx) => `
+        <div class="app-tile" draggable="true" data-idx="${idx}"
+             onclick="openQuickWindow('https://githubusercontent.com{user}/${repo}/main/${app.name}.html', '${app.emoji} ${app.name}')">
+          <div class="app-tile-icon">${app.emoji}</div>
+          <div class="app-tile-label">${app.name}</div>
+        </div>
+      `).join('');
+    }
+
+    // ===== FLOATING DRAGGABLE GLASS WINDOW =====
+    function openQuickWindow(url, title) {
+      const existing = document.getElementById('activeGlassWin');
+      if (existing) existing.remove();
+
+      const win = document.createElement('div');
+      win.className = 'hud-window';
+      win.id = 'activeGlassWin';
+      win.innerHTML = `
+        <div class="win-bar" id="winDragBar">
+          <span>${title}</span>
+          <button class="mini-btn" onclick="this.closest('.hud-window').remove()">✕</button>
+        </div>
+        <div class="win-body">
+          <iframe src="${url}" loading="lazy"></iframe>
+        </div>
+      `;
+      document.body.appendChild(win);
+
+      // Touch + Mouse Drag
+      const bar = win.querySelector('#winDragBar');
+      let ox = 0, oy = 0, dragging = false;
+      const startDrag = (cx, cy) => {
+        dragging = true;
+        const r = win.getBoundingClientRect();
+        ox = cx - r.left; oy = cy - r.top;
+      };
+      const moveDrag = (cx, cy) => {
+        if (!dragging) return;
+        win.style.left = Math.max(8, Math.min(window.innerWidth - 180, cx - ox)) + 'px';
+        win.style.top = Math.max(38, Math.min(window.innerHeight - 140, cy - oy)) + 'px';
+      };
+      bar.addEventListener('mousedown', e => startDrag(e.clientX, e.clientY));
+      document.addEventListener('mousemove', e => moveDrag(e.clientX, e.clientY));
+      document.addEventListener('mouseup', () => dragging = false);
+
+      bar.addEventListener('touchstart', e => startDrag(e.touches[0].clientX, e.touches[0].clientY), { passive: true });
+      document.addEventListener('touchmove', e => moveDrag(e.touches[0].clientX, e.touches[0].clientY), { passive: true });
+      document.addEventListener('touchend', () => dragging = false);
+    }
+
+    // ===== CAT CLIPPER & AUTO-TAGGED NOTES =====
+    function clipSelectionToNote() {
+      const selected = window.getSelection().toString().trim();
+      const summary = selected || document.getElementById('charDialogue').textContent;
+      const editor = document.getElementById('noteEditor');
+      editor.value += (editor.value ? '\n' : '') + `[🐱 CLIP] ${summary}`;
+      saveCurrentNote();
+      goToPage(2);
+    }
+
+    function autoTag(text) {
+      const tags = [];
+      if (/mold|damp|air|health|ill/i.test(text)) tags.push('#Health');
+      if (/cost|€|kwh|heat|budget/i.test(text)) tags.push('#Finance');
+      if (/security|guardian|worker|team/i.test(text)) tags.push('#Ops');
+      return tags.length ? tags : ['#ShelterLog'];
+    }
+
+    function saveCurrentNote() {
+      const editor = document.getElementById('noteEditor');
+      const val = editor.value.trim();
+      if (!val) return;
+      notes.unshift({ text: val, tags: autoTag(val), time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) });
+      localStorage.setItem('bxb_notes_v5', JSON.stringify(notes.slice(0, 20)));
+      renderNotes();
+    }
+
+    function renderNotes() {
+      const list = document.getElementById('savedNotesList');
+      list.innerHTML = notes.map(n => `
+        <div style="background:rgba(255,255,255,0.05); border:1px solid var(--glass-border); border-radius:10px; padding:8px; font-size:0.74rem;">
+          <div style="color:var(--accent-secondary); font-weight:700; margin-bottom:2px;">${n.tags.join(' ')} · ${n.time}</div>
+          <div>${n.text}</div>
+        </div>
+      `).join('');
+    }
+
+    // ===== REALITY CHECKER & FILE UPLOAD =====
+    function runRealityCheck() {
+      basePlaces = Math.max(10, Number(document.getElementById('rcRooms').value) || 300);
+      baseRate = Math.max(0.01, Number(document.getElementById('rcKwhPrice').value) || 0.15);
+      updateSimulation(document.getElementById('scenarioSlider').value);
+      document.getElementById('rcOutput').textContent = `Updated model for ${basePlaces} places at €${baseRate.toFixed(2)}/kWh.`;
+    }
+
+    function triggerUpload() { document.getElementById('hiddenUpload').click(); }
+    document.getElementById('hiddenUpload').addEventListener('change', e => {
+      const count = e.target.files.length;
+      if (count) {
+        document.getElementById('charDialogue').textContent = `"Uploaded ${count} file(s) into local HUD buffer."`;
+      }
+    });
+
+    function exportAllData() {
+      const blob = new Blob([JSON.stringify({ places: basePlaces, rate: baseRate, notes }, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'burningxbunny_505_export.json';
+      a.click();
+    }
+
+    // INIT
+    updateSimulation(0);
+    loadGithubApps('worldpeacebtn', 'Ai');
+    renderNotes();
+  </script>
+</body>
+</html>
